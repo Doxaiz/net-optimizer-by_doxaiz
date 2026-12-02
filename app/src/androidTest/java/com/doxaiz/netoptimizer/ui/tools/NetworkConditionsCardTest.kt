@@ -1,11 +1,14 @@
 package com.doxaiz.netoptimizer.ui.tools
 
+import androidx.compose.material3.Text
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.doxaiz.netoptimizer.core.net.NetworkConditions
 import androidx.compose.ui.test.performClick
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -38,6 +41,25 @@ class NetworkConditionsCardTest {
         compose.onNodeWithText("Сеть сейчас непригодна для достоверного замера.").assertIsDisplayed()
         compose.onNodeWithText("• Система обнаружила captive portal: до входа в сеть часть запросов может не работать.").assertIsDisplayed()
         compose.onNodeWithText("• Android не подтвердил доступ в интернет (нет VALIDATED): возможен вход на странице провайдера или сбой проверки.").assertIsDisplayed()
+    }
+
+    @Test fun conditionsAreRereadWhenScreenReturns() {
+        val visible = mutableStateOf(true)
+        val generation = mutableStateOf(0)
+        var current: NetworkConditions? = usable
+        var reads = 0
+        compose.setContent {
+            val state = rememberNetworkConditionState(visible.value, generation.value) { reads++; current }
+            Text(if (state.value == null) "Условия недоступны" else "Условия получены")
+        }
+        compose.onNodeWithText("Условия получены").assertIsDisplayed()
+        compose.runOnIdle { assertEquals(1, reads); visible.value = false; current = null }
+        compose.onNodeWithText("Условия недоступны").assertIsDisplayed()
+        compose.runOnIdle { assertEquals(1, reads); visible.value = true }
+        compose.onNodeWithText("Условия недоступны").assertIsDisplayed()
+        compose.runOnIdle { assertEquals(2, reads); current = usable; generation.value++ }
+        compose.onNodeWithText("Условия получены").assertIsDisplayed()
+        compose.runOnIdle { assertEquals(3, reads) }
     }
 
     @Test fun unavailableConditionsAreNotClaimedToProveNoNetwork() {

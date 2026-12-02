@@ -135,8 +135,6 @@ fun ToolsScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foregroun
     var speedResultClock by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
     var speedCurrentNetwork by remember { mutableStateOf<Long?>(null) }
     var speedNetworkChecked by remember { mutableStateOf(false) }
-    var networkConditions by remember { mutableStateOf<NetworkConditions?>(null) }
-    LaunchedEffect(section, details) { networkConditions = NetworkConditionReader.read(context) }
 
     val bench = remember { DnsBenchmark(context) }
     val keepAliveEngine = remember { KeepAliveEngine(context.applicationContext) }
@@ -155,6 +153,10 @@ fun ToolsScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foregroun
     val speedTester = remember { SpeedTester(context.applicationContext) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var foreground by remember(lifecycle) { mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) }
+    var resumeGeneration by remember(lifecycle) { mutableIntStateOf(0) }
+    var networkConditions by rememberNetworkConditionState(foreground && section == ToolsSection.TESTS, resumeGeneration) {
+        NetworkConditionReader.read(context)
+    }
     LaunchedEffect(speed, foreground, section) {
         speedNetworkChecked = false
         speedCurrentNetwork = null
@@ -184,9 +186,10 @@ fun ToolsScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foregroun
     val signal = if (SignalFreshness.canDisplay(freshness)) rawSignal else rawSignal.withoutCellData()
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_START) foreground = true
+            if (event == Lifecycle.Event.ON_START) { foreground = true; resumeGeneration++ }
             if (event == Lifecycle.Event.ON_STOP) {
                 foreground = false
+                networkConditions = null
                 signalHistory = emptyList()
                 speedJob?.cancel()
                 benchJob?.cancel()
