@@ -50,6 +50,8 @@ jobs:
           api-level: ${{ matrix.api }}
           target: ${{ matrix.target }}
           arch: x86_64
+          # The 16 KiB Google APIs image has repeatedly killed instrumentation under memory pressure.
+          ram-size: 4096M
           disable-animations: true
           script: |
             bash scripts/run-rust-instrumentation.sh com.doxaiz.netoptimizer.core.net.NativeMeasurementsInstrumentedTest ${{ matrix.page_size }}
