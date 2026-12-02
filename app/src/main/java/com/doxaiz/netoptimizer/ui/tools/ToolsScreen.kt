@@ -428,19 +428,21 @@ fun ToolsScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foregroun
                             )
                         }
                         Spacer(Modifier.height(8.dp))
+                        val downloadText = SpeedValueFormat.mbps(speed?.takeIf { it.status == SpeedStatus.COMPLETED }?.downloadMbps)
                         Text(
-                            speed?.downloadMbps?.let { "%.1f Мбит/с".format(it) } ?: "Нет данных",
+                            downloadText?.let { "$it Мбит/с" } ?: "Нет данных",
                             style = MaterialTheme.typography.headlineMedium,
-                            color = if (speed?.downloadMbps != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                            color = if (downloadText != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text("Скачивание · средняя скорость одного соединения", style = MaterialTheme.typography.bodySmall)
                         speed?.let { result ->
-                            Text("Отдача: ${result.uploadMbps?.let { "%.1f Мбит/с".format(it) } ?: "нет данных"}", style = MaterialTheme.typography.bodyMedium, color = if (result.uploadMbps != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                            val uploadText = SpeedValueFormat.mbps(result.takeIf { it.status == SpeedStatus.COMPLETED }?.uploadMbps)
+                            Text("Отдача: ${uploadText?.let { "$it Мбит/с" } ?: "нет данных"}", style = MaterialTheme.typography.bodyMedium, color = if (uploadText != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                             val message = when (result.status) {
                                 SpeedStatus.NO_CELLULAR -> "Нет активного мобильного интернета."
                                 SpeedStatus.NETWORK_CHANGED -> "Мобильная сеть изменилась или пропала; результат сброшен."
                                 SpeedStatus.LOW_BATTERY -> "Тест остановлен: заряд ниже 20% или недоступен."
-                                SpeedStatus.COMPLETED -> if (result.downloadMbps == null || result.uploadMbps == null) "Не все замеры удались: сервер недоступен, ответ неполный или истекло время." else "Скорость зависит от сервера, сигнала и загрузки сети."
+                                SpeedStatus.COMPLETED -> if (displayStatus != SpeedDisplayStatus.COMPLETE) "Не все замеры удались: сервер недоступен, ответ неполный или истекло время." else "Скорость зависит от сервера, сигнала и загрузки сети."
                             }
                             Text(message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             if (result.status == SpeedStatus.COMPLETED && listOf(result.downloadMbps, result.uploadMbps).any { it != null && it.isFinite() && it > 0.0 }) {
@@ -673,15 +675,17 @@ private fun SpeedComparison(first: SpeedResult, second: SpeedResult, nowElapsedM
     val delta = SpeedDiagnostics.difference(first, second, nowElapsedMs)
     Spacer(Modifier.height(8.dp))
     Text("ДВА ЗАМЕРА", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-    fun formatted(value: Double?) = value?.takeIf { it.isFinite() && it > 0.0 }?.let { "%.1f".format(it) } ?: "—"
+    fun formatted(value: Double?) = SpeedValueFormat.mbps(value) ?: "—"
     fun change(value: Double?) = when {
         value == null -> "разница недоступна"
         kotlin.math.abs(value) < 0.05 -> "разница ≈0,0 Мбит/с"
         value > 0 -> "разница +%.1f Мбит/с".format(value)
         else -> "разница %.1f Мбит/с".format(value)
     }
-    Text("Скачивание: ${formatted(first.downloadMbps)} → ${formatted(second.downloadMbps)} Мбит/с · ${change(delta?.downloadMbps)}", style = MaterialTheme.typography.bodySmall)
-    Text("Отдача: ${formatted(first.uploadMbps)} → ${formatted(second.uploadMbps)} Мбит/с · ${change(delta?.uploadMbps)}", style = MaterialTheme.typography.bodySmall)
+    val firstComplete = first.takeIf { it.status == SpeedStatus.COMPLETED }
+    val secondComplete = second.takeIf { it.status == SpeedStatus.COMPLETED }
+    Text("Скачивание: ${formatted(firstComplete?.downloadMbps)} → ${formatted(secondComplete?.downloadMbps)} Мбит/с · ${change(delta?.downloadMbps)}", style = MaterialTheme.typography.bodySmall)
+    Text("Отдача: ${formatted(firstComplete?.uploadMbps)} → ${formatted(secondComplete?.uploadMbps)} Мбит/с · ${change(delta?.uploadMbps)}", style = MaterialTheme.typography.bodySmall)
     val reason = when (status) {
         SpeedComparisonStatus.READY -> if (delta == null) "Нет общего успешно измеренного направления." else null
         SpeedComparisonStatus.INCOMPLETE -> "Один из тестов прерван; разницу не показываем."
