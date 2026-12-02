@@ -48,6 +48,17 @@ class SpeedDiagnosticsTest {
             listOf(SpeedHint.LOADED_TCP_INCREASE, SpeedHint.UPLOAD_LOADED_TCP_INCREASE)))
     }
 
+    @Test fun statusReflectsBothDirectionsAndRejectsInvalidValues() {
+        assertEquals(SpeedDisplayStatus.TESTING, SpeedDiagnostics.displayStatus(result(), true))
+        assertEquals(SpeedDisplayStatus.NO_DATA, SpeedDiagnostics.displayStatus(null, false))
+        assertEquals(SpeedDisplayStatus.COMPLETE, SpeedDiagnostics.displayStatus(result(), false))
+        assertEquals(SpeedDisplayStatus.PARTIAL, SpeedDiagnostics.displayStatus(result(null, 5.0), false))
+        assertEquals(SpeedDisplayStatus.PARTIAL, SpeedDiagnostics.displayStatus(result(5.0, null), false))
+        assertEquals(SpeedDisplayStatus.PARTIAL, SpeedDiagnostics.displayStatus(result(Double.NaN, 5.0), false))
+        assertEquals(SpeedDisplayStatus.NO_DATA, SpeedDiagnostics.displayStatus(result(0.0, Double.POSITIVE_INFINITY), false))
+        assertEquals(SpeedDisplayStatus.NO_DATA, SpeedDiagnostics.displayStatus(result().copy(status = SpeedStatus.NETWORK_CHANGED), false))
+    }
+
     @Test fun resultContextUsesMonotonicTimeAndDoesNotConfuseUnavailableNetworks() {
         val measured = result()
         assertEquals(0L, SpeedDiagnostics.resultAgeSeconds(measured, 1_999))

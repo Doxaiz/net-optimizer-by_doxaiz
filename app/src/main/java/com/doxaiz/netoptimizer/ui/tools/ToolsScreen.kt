@@ -68,6 +68,7 @@ import com.doxaiz.netoptimizer.core.net.BatteryHealth
 import com.doxaiz.netoptimizer.core.net.SpeedDiagnostics
 import com.doxaiz.netoptimizer.core.net.SpeedComparisonStatus
 import com.doxaiz.netoptimizer.core.net.SpeedResultNetwork
+import com.doxaiz.netoptimizer.core.net.SpeedDisplayStatus
 import com.doxaiz.netoptimizer.core.net.CellularNetwork
 import com.doxaiz.netoptimizer.core.net.SpeedHint
 import com.doxaiz.netoptimizer.core.net.NetworkConditionLevel
@@ -408,12 +409,22 @@ fun ToolsScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foregroun
             if (section == ToolsSection.DNS) item { PrivateDnsCard() }
             // Спидтест
             if (section == ToolsSection.TESTS) item {
-                DoxaizCard(accent = if (speed?.downloadMbps != null) AccentCyan else null) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text("Спидтест", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                val displayStatus = SpeedDiagnostics.displayStatus(speed, speedTesting)
+                DoxaizCard(accent = if (displayStatus == SpeedDisplayStatus.COMPLETE || displayStatus == SpeedDisplayStatus.PARTIAL) AccentCyan else null) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Спидтест", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             StatusPill(
-                                if (speedTesting) "Идёт тест" else if (speed?.downloadMbps != null) "Есть результат" else "Нет данных",
-                                if (speedTesting) PillTone.WARNING else if (speed?.downloadMbps != null) PillTone.GOOD else PillTone.NEUTRAL
+                                when (displayStatus) {
+                                    SpeedDisplayStatus.TESTING -> "Идёт тест"
+                                    SpeedDisplayStatus.COMPLETE -> "Есть результат"
+                                    SpeedDisplayStatus.PARTIAL -> "Частичный"
+                                    SpeedDisplayStatus.NO_DATA -> "Нет данных"
+                                },
+                                when (displayStatus) {
+                                    SpeedDisplayStatus.TESTING, SpeedDisplayStatus.PARTIAL -> PillTone.WARNING
+                                    SpeedDisplayStatus.COMPLETE -> PillTone.GOOD
+                                    SpeedDisplayStatus.NO_DATA -> PillTone.NEUTRAL
+                                }
                             )
                         }
                         Spacer(Modifier.height(8.dp))

@@ -8,6 +8,7 @@ data class SpeedDifference(val downloadMbps: Double?, val uploadMbps: Double?)
 enum class SpeedComparisonStatus { READY, INCOMPLETE, MISSING_METADATA, DIFFERENT_NETWORK, EXPIRED, INVALID_TIME }
 
 internal enum class SpeedResultNetwork { SAME, DIFFERENT_OR_UNAVAILABLE, UNKNOWN }
+internal enum class SpeedDisplayStatus { TESTING, COMPLETE, PARTIAL, NO_DATA }
 
 object SpeedDiagnostics {
     const val COMPARISON_WINDOW_MS = 10 * 60_000L
@@ -38,6 +39,18 @@ object SpeedDiagnostics {
         return SpeedComparisonStatus.READY
     }
     private fun validSpeed(value: Double?): Double? = value?.takeIf { it.isFinite() && it > 0.0 }
+
+    internal fun displayStatus(result: SpeedResult?, testing: Boolean): SpeedDisplayStatus {
+        if (testing) return SpeedDisplayStatus.TESTING
+        if (result == null || result.status != SpeedStatus.COMPLETED) return SpeedDisplayStatus.NO_DATA
+        val down = validSpeed(result.downloadMbps) != null
+        val up = validSpeed(result.uploadMbps) != null
+        return when {
+            down && up -> SpeedDisplayStatus.COMPLETE
+            down || up -> SpeedDisplayStatus.PARTIAL
+            else -> SpeedDisplayStatus.NO_DATA
+        }
+    }
 
     fun hints(result: SpeedResult): List<SpeedHint> {
         if (result.status != SpeedStatus.COMPLETED) return emptyList()

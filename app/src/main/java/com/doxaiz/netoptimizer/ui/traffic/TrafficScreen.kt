@@ -787,8 +787,8 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
         }
         item {
             DoxaizCard(accent = if (rate != null) AccentCyan else null) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("ТЕКУЩАЯ ПЕРЕДАЧА ДАННЫХ", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("ТЕКУЩАЯ ПЕРЕДАЧА ДАННЫХ", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         StatusPill(if (loadMeasuring) "Идёт замер" else if (rate != null) "Данные есть" else "Нет данных",
                             if (loadMeasuring) PillTone.WARNING else if (rate != null) PillTone.GOOD else PillTone.NEUTRAL)
                     }
