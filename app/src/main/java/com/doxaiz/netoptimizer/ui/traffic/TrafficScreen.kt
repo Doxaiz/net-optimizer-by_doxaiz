@@ -162,7 +162,7 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
     var networkConditions by remember { mutableStateOf<NetworkConditions?>(null) }
     val networkVerdict = networkConditions?.let { NetworkConditionPolicy.verdict(it) }
     // A difference is only meaningful while Android still reports usable network conditions.
-    val reliableNetwork = networkVerdict?.level != NetworkConditionLevel.UNUSABLE
+    val reliableNetwork = networkVerdict?.let { it.level != NetworkConditionLevel.UNUSABLE }
     val trafficListState = rememberLazyListState()
     LaunchedEffect(loadResult, foreground) {
         networkConditions = NetworkConditionReader.read(context)
@@ -1088,7 +1088,7 @@ private fun LoadOptimizationCard(
 
 @Composable
 private fun MobileLoadComparisonText(before: MobileLoadSample, after: MobileLoadSample, nowElapsedMs: Long,
-                                    reliableNetwork: Boolean) {
+                                    reliableNetwork: Boolean?) {
     val report = MobileLoadComparisonReportBuilder.build(before, after, nowElapsedMs, reliableNetwork)
     Text(report.headline, style = MaterialTheme.typography.bodySmall,
         color = if (report.explanation.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary)

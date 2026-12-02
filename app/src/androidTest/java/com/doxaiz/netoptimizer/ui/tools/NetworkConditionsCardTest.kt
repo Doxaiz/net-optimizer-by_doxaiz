@@ -40,6 +40,12 @@ class NetworkConditionsCardTest {
         compose.onNodeWithText("• Android не подтвердил доступ в интернет (нет VALIDATED): возможен вход на странице провайдера или сбой проверки.").assertIsDisplayed()
     }
 
+    @Test fun unavailableConditionsAreNotClaimedToProveNoNetwork() {
+        compose.setContent { NetworkConditionsCardForTest(null, onRefresh = {}) }
+        compose.onNodeWithText("Нет данных").assertIsDisplayed()
+        compose.onNodeWithText("Условия мобильной сети недоступны: активная сеть может отсутствовать или Android не предоставил её данные.").assertIsDisplayed()
+    }
+
     @Test fun missingBandwidthIsShownAsUnknown() {
         compose.setContent { NetworkConditionsCardForTest(usable.copy(downstreamKbps = 0, upstreamKbps = 0), onRefresh = {}) }
         compose.onNodeWithText("• Оценка полосы от Android недоступна: это не означает нулевую скорость.").assertIsDisplayed()

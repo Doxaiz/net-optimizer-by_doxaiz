@@ -5,7 +5,7 @@ internal data class MobileLoadComparisonReport(val headline: String, val explana
 
 internal object MobileLoadComparisonReportBuilder {
     fun build(before: MobileLoadSample, after: MobileLoadSample, nowElapsedMs: Long,
-              reliableNetwork: Boolean = true): MobileLoadComparisonReport {
+              reliableNetwork: Boolean? = true): MobileLoadComparisonReport {
         val difference = MobileLoadComparison.difference(before, after, nowElapsedMs, reliableNetwork)
         if (difference != null) {
             return MobileLoadComparisonReport(
@@ -19,6 +19,7 @@ internal object MobileLoadComparisonReportBuilder {
             MobileLoadComparisonStatus.EXPIRED -> "прошло не менее 10 минут после первого замера"
             MobileLoadComparisonStatus.INVALID_TIME -> "порядок времени недостоверен"
             MobileLoadComparisonStatus.INVALID_SAMPLE -> "один из замеров недостоверен"
+            MobileLoadComparisonStatus.UNKNOWN_NETWORK_CONDITIONS -> "Android не предоставил условия текущей сети"
             MobileLoadComparisonStatus.UNRELIABLE_NETWORK -> "Android сообщает об ограничениях текущей сети"
             MobileLoadComparisonStatus.READY -> "нет данных"
         }

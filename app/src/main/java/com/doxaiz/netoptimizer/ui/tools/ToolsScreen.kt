@@ -686,7 +686,7 @@ private fun SignalHistoryCard(points: List<SignalObservation>, nowMs: Long) {
 
 /** Test-only entry point so instrumentation can render fixed capability sets. */
 @Composable
-internal fun NetworkConditionsCardForTest(conditions: NetworkConditions, onRefresh: () -> Unit) =
+internal fun NetworkConditionsCardForTest(conditions: NetworkConditions?, onRefresh: () -> Unit) =
     NetworkConditionsCard(conditions, onRefresh)
 
 @Composable
@@ -705,7 +705,7 @@ private fun NetworkConditionsCard(conditions: NetworkConditions?, onRefresh: () 
                         NetworkConditionLevel.GOOD -> "Норма"
                         NetworkConditionLevel.CAUTION -> "Осторожно"
                         NetworkConditionLevel.UNUSABLE -> "Непригодна"
-                        null -> "Нет сети"
+                        null -> "Нет данных"
                     },
                     when (verdict?.level) {
                         NetworkConditionLevel.GOOD -> PillTone.GOOD
@@ -716,7 +716,7 @@ private fun NetworkConditionsCard(conditions: NetworkConditions?, onRefresh: () 
                 )
             }
             if (verdict == null) {
-                Text("Нет активной мобильной сети: Android не сообщает условия.", style = MaterialTheme.typography.bodyMedium)
+                Text("Условия мобильной сети недоступны: активная сеть может отсутствовать или Android не предоставил её данные.", style = MaterialTheme.typography.bodyMedium)
             } else {
                 Text(verdict.headline, style = MaterialTheme.typography.bodyMedium,
                     color = if (verdict.level == NetworkConditionLevel.GOOD) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)

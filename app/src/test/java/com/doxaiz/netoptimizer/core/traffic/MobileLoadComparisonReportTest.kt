@@ -54,6 +54,18 @@ class MobileLoadComparisonReportTest {
             MobileLoadComparison.status(before, sample(12_000, network = 9), 22_000, reliableNetwork = false))
     }
 
+    @Test fun unavailableNetworkConditionsDoNotPermitComparison() {
+        val after = sample(12_000, rx = 3_000, tx = 1_000)
+        assertEquals(MobileLoadComparisonStatus.UNKNOWN_NETWORK_CONDITIONS,
+            MobileLoadComparison.status(before, after, 22_000, reliableNetwork = null))
+        assertNull(MobileLoadComparison.difference(before, after, 22_000, reliableNetwork = null))
+        val report = MobileLoadComparisonReportBuilder.build(before, after, 22_000, reliableNetwork = null)
+        assertEquals("Разница недоступна: Android не предоставил условия текущей сети. Для сравнения повторите замеры.", report.headline)
+        assertEquals("", report.explanation)
+        assertEquals(MobileLoadComparisonStatus.DIFFERENT_NETWORK,
+            MobileLoadComparison.status(before, sample(12_000, network = 9), 22_000, reliableNetwork = null))
+    }
+
     @Test fun largeValuesUseReadableUnitsWithoutLocaleDecimalsLeaking() {
         val bigBefore = sample(1_000, rx = 0, tx = 0, rxStep = 0, txStep = 0)
         val bigAfter = sample(12_000, rx = 0, tx = 0, rxStep = 2_000_000, txStep = 5_000, interval = 2_000)

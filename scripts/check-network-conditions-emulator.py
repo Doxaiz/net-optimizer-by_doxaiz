@@ -14,7 +14,7 @@ adb, install, start, tap, nodes = (h[k] for k in ("adb", "install", "start", "ta
 GOOD = "Android не сообщает об ограничениях сети."
 UNUSABLE = "Сеть сейчас непригодна для достоверного замера."
 REFRESH = "Обновить условия сети"
-NO_NETWORK = "Нет активной мобильной сети: Android не сообщает условия."
+NO_NETWORK = "Условия мобильной сети недоступны: активная сеть может отсутствовать или Android не предоставил её данные."
 
 
 def report_exception(kind, value, tb):

@@ -1,6 +1,6 @@
 package com.doxaiz.netoptimizer.core.traffic
 
-internal enum class MobileLoadComparisonStatus { READY, INVALID_SAMPLE, INVALID_TIME, DIFFERENT_NETWORK, COUNTERS_RESET, EXPIRED, UNRELIABLE_NETWORK }
+internal enum class MobileLoadComparisonStatus { READY, INVALID_SAMPLE, INVALID_TIME, DIFFERENT_NETWORK, COUNTERS_RESET, EXPIRED, UNRELIABLE_NETWORK, UNKNOWN_NETWORK_CONDITIONS }
 internal data class MobileLoadDifference(val rxBytesPerSecond: Double, val txBytesPerSecond: Double)
 
 /** Short samples are descriptive, not proof that a change caused any difference. */
@@ -20,24 +20,25 @@ internal object MobileLoadComparison {
     }
 
     /**
-     * [reliableNetwork] is false when Android reports the current cellular network as
+     * [reliableNetwork] is null when conditions cannot be read, or false when Android reports the current cellular network as
      * suspended, captive-portalled or not validated. Such conditions make even a correctly
      * paired comparison meaningless, so no difference is shown.
      */
     fun status(before: MobileLoadSample, after: MobileLoadSample, nowElapsedMs: Long,
-               reliableNetwork: Boolean = true): MobileLoadComparisonStatus {
+               reliableNetwork: Boolean? = true): MobileLoadComparisonStatus {
         if (!valid(before) || !valid(after)) return MobileLoadComparisonStatus.INVALID_SAMPLE
         if (after.first.elapsedMs < before.last.elapsedMs || nowElapsedMs < after.last.elapsedMs)
             return MobileLoadComparisonStatus.INVALID_TIME
         if (before.last.networkId != after.first.networkId) return MobileLoadComparisonStatus.DIFFERENT_NETWORK
         if (after.first.rx < before.last.rx || after.first.tx < before.last.tx) return MobileLoadComparisonStatus.COUNTERS_RESET
         if (nowElapsedMs - before.last.elapsedMs >= WINDOW_MS) return MobileLoadComparisonStatus.EXPIRED
+        if (reliableNetwork == null) return MobileLoadComparisonStatus.UNKNOWN_NETWORK_CONDITIONS
         if (!reliableNetwork) return MobileLoadComparisonStatus.UNRELIABLE_NETWORK
         return MobileLoadComparisonStatus.READY
     }
 
     fun difference(before: MobileLoadSample, after: MobileLoadSample, nowElapsedMs: Long,
-                   reliableNetwork: Boolean = true): MobileLoadDifference? =
+                   reliableNetwork: Boolean? = true): MobileLoadDifference? =
         if (status(before, after, nowElapsedMs, reliableNetwork) == MobileLoadComparisonStatus.READY)
             MobileLoadDifference(after.rxPerSecond - before.rxPerSecond, after.txPerSecond - before.txPerSecond)
         else null
