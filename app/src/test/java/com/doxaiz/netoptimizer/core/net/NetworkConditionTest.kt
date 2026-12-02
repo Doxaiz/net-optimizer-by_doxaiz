@@ -10,6 +10,16 @@ class NetworkConditionTest {
         downstreamKbps = 12_000, upstreamKbps = 3_000
     )
 
+    @Test fun conditionsOnlyApplyToTheirOwnNetwork() {
+        val snapshot = NetworkConditionSnapshot(42L, good)
+        assertEquals(true, snapshot.reliableFor(42L))
+        assertNull(snapshot.reliableFor(43L))
+        val unknown: NetworkConditionSnapshot? = null
+        assertNull(unknown.reliableFor(42L))
+        assertEquals(false, snapshot.copy(conditions = good.copy(validated = false)).reliableFor(42L))
+        assertEquals(true, snapshot.copy(conditions = good.copy(notCongested = false)).reliableFor(42L))
+    }
+
     @Test fun documentedCapabilitiesDecideTheLevel() {
         val verdict = NetworkConditionPolicy.verdict(good)
         assertEquals(NetworkConditionLevel.GOOD, verdict.level)

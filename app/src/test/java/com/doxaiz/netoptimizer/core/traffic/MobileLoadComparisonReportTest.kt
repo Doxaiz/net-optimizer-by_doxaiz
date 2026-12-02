@@ -60,7 +60,7 @@ class MobileLoadComparisonReportTest {
             MobileLoadComparison.status(before, after, 22_000, reliableNetwork = null))
         assertNull(MobileLoadComparison.difference(before, after, 22_000, reliableNetwork = null))
         val report = MobileLoadComparisonReportBuilder.build(before, after, 22_000, reliableNetwork = null)
-        assertEquals("Разница недоступна: Android не предоставил условия текущей сети. Для сравнения повторите замеры.", report.headline)
+        assertEquals("Разница недоступна: условия сети замера не подтверждены Android. Для сравнения повторите замеры.", report.headline)
         assertEquals("", report.explanation)
         assertEquals(MobileLoadComparisonStatus.DIFFERENT_NETWORK,
             MobileLoadComparison.status(before, sample(12_000, network = 9), 22_000, reliableNetwork = null))

@@ -19,7 +19,16 @@ data class NetworkConditions(
     val upstreamKbps: Int
 )
 
+/** A capability snapshot belongs to one network handle, not to every cellular connection. */
+internal data class NetworkConditionSnapshot(val networkHandle: Long, val conditions: NetworkConditions)
+
 internal enum class NetworkConditionLevel { GOOD, CAUTION, UNUSABLE }
+
+/** Null means the current conditions cannot be attributed to the sampled network. */
+internal fun NetworkConditionSnapshot?.reliableFor(networkHandle: Long): Boolean? {
+    if (this == null || this.networkHandle != networkHandle) return null
+    return NetworkConditionPolicy.verdict(conditions).level != NetworkConditionLevel.UNUSABLE
+}
 
 internal data class NetworkConditionVerdict(
     val level: NetworkConditionLevel,

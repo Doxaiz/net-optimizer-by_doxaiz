@@ -50,7 +50,8 @@ import com.doxaiz.netoptimizer.ui.components.DoxaizCard
 import com.doxaiz.netoptimizer.ui.components.SectionHeader
 import com.doxaiz.netoptimizer.ui.components.StatusPill
 import com.doxaiz.netoptimizer.ui.components.PillTone
-import com.doxaiz.netoptimizer.core.net.NetworkConditions
+import com.doxaiz.netoptimizer.core.net.NetworkConditionSnapshot
+import com.doxaiz.netoptimizer.core.net.reliableFor
 import com.doxaiz.netoptimizer.core.traffic.MobileLoadComparison
 import com.doxaiz.netoptimizer.core.traffic.MobileLoadFailure
 import com.doxaiz.netoptimizer.core.traffic.TrafficMonitor
@@ -159,13 +160,18 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
     var rate by remember { mutableStateOf<MobileRate?>(null) }
     var history by remember { mutableStateOf<List<MobileRate>>(emptyList()) }
     var loadResult by remember { mutableStateOf<MobileLoadResult?>(null) }
-    var networkConditions by remember { mutableStateOf<NetworkConditions?>(null) }
-    val networkVerdict = networkConditions?.let { NetworkConditionPolicy.verdict(it) }
-    // A difference is only meaningful while Android still reports usable network conditions.
-    val reliableNetwork = networkVerdict?.let { it.level != NetworkConditionLevel.UNUSABLE }
+    var networkSnapshot by remember { mutableStateOf<NetworkConditionSnapshot?>(null) }
+    val networkVerdict = networkSnapshot?.conditions?.let { NetworkConditionPolicy.verdict(it) }
     val trafficListState = rememberLazyListState()
     LaunchedEffect(loadResult, foreground) {
-        networkConditions = NetworkConditionReader.read(context)
+        // Refresh while visible: network capabilities can change after the result is shown.
+        networkSnapshot = null
+        if (foreground) {
+            while (true) {
+                networkSnapshot = NetworkConditionReader.readSnapshot(context)
+                delay(5_000)
+            }
+        }
     }
     LaunchedEffect(loadResult) {
         // Bring the result into view only while the user is still looking at its card.
@@ -800,7 +806,7 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
                         TextButton(onClick = { loadSequence++; loadJob?.cancel(); loadJob = null; loadMeasuring = false; loadResult = null }) { Text("Отменить замер нагрузки") }
                     } else {
                         OutlinedButton(onClick = {
-                            networkConditions = NetworkConditionReader.read(context)
+                            networkSnapshot = NetworkConditionReader.readSnapshot(context)
                             val sequence = ++loadSequence
                             (loadResult as? MobileLoadResult.Success)?.let { previousLoad = it.sample }
                             loadMeasuring = true; loadResult = null
@@ -820,7 +826,8 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
                             Text("За ${sample.durationMs / 1000} с: ↓ ${formatBytes(sample.received)} · ↑ ${formatBytes(sample.sent)}\nВ среднем: ↓ ${formatRate(sample.rxPerSecond)} · ↑ ${formatRate(sample.txPerSecond)}", style = MaterialTheme.typography.bodyMedium)
                             Text("Наибольшая средняя за короткий интервал: ↓ ${formatRate(sample.peakReceived.bytesPerSecond)} (${"%.1f".format(sample.peakReceived.durationMs / 1000.0)} с) · ↑ ${formatRate(sample.peakSent.bytesPerSecond)} (${"%.1f".format(sample.peakSent.durationMs / 1000.0)} с)", style = MaterialTheme.typography.bodySmall)
                             previousLoad?.let { before ->
-                                MobileLoadComparisonText(before, sample, maxOf(loadComparisonClock, SystemClock.elapsedRealtime()), reliableNetwork)
+                                MobileLoadComparisonText(before, sample, maxOf(loadComparisonClock, SystemClock.elapsedRealtime()),
+                                    if (foreground) networkSnapshot.reliableFor(sample.last.networkId) else null)
                             }
                             Text("Пики приёма и отдачи могут приходиться на разные интервалы; это не мгновенная скорость. Если есть всплеск, попробуйте приостановить соответствующие загрузки или резервное копирование и повторить замер. Расход всех мобильных интерфейсов, не скорость тарифа или отдельного приложения. Разница замеров не доказывает причину; раздача может учитываться по-разному.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
