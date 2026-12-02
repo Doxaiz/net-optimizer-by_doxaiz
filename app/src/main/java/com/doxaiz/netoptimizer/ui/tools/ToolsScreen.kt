@@ -698,8 +698,8 @@ private fun NetworkConditionsCard(conditions: NetworkConditions?, onRefresh: () 
         NetworkConditionLevel.UNUSABLE -> MaterialTheme.colorScheme.error
         null -> null
     }) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("УСЛОВИЯ СЕТИ ПО ДАННЫМ ANDROID", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("УСЛОВИЯ СЕТИ ПО ДАННЫМ ANDROID", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 StatusPill(
                     when (verdict?.level) {
                         NetworkConditionLevel.GOOD -> "Норма"
