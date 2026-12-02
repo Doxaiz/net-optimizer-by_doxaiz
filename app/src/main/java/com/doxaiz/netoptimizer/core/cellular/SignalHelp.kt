@@ -10,4 +10,11 @@ object SignalHelpPolicy {
         locationEnabled == false -> SignalHelp.LOCATION_OFF
         else -> SignalHelp.WAITING
     }
+
+    /** Only used when no signal value is available; stale polling has its own explanation. */
+    fun missingSignalHint(freshness: SignalFreshnessStatus, hasFineLocation: Boolean): String? = when {
+        !SignalFreshness.canDisplay(freshness) -> null
+        !hasFineLocation -> "Для данных о соте нужен доступ к точному местоположению. Его можно настроить в разделе «Настройки → Подготовка и доступы». Замеры работают и без него."
+        else -> "Android пока не предоставил данные о сигнале. Проверьте местоположение телефона и дождитесь обновления; данные могут быть недоступны из-за ограничений устройства или сети."
+    }
 }
