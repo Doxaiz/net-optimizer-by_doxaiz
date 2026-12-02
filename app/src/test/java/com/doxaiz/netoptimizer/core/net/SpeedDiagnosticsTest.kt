@@ -48,6 +48,19 @@ class SpeedDiagnosticsTest {
             listOf(SpeedHint.LOADED_TCP_INCREASE, SpeedHint.UPLOAD_LOADED_TCP_INCREASE)))
     }
 
+    @Test fun resultContextUsesMonotonicTimeAndDoesNotConfuseUnavailableNetworks() {
+        val measured = result()
+        assertEquals(0L, SpeedDiagnostics.resultAgeSeconds(measured, 1_999))
+        assertEquals(60L, SpeedDiagnostics.resultAgeSeconds(measured, 61_000))
+        assertNull(SpeedDiagnostics.resultAgeSeconds(measured, 999))
+        assertNull(SpeedDiagnostics.resultAgeSeconds(measured.copy(completedAtElapsedMs = null), 2_000))
+        assertNull(SpeedDiagnostics.resultAgeSeconds(measured.copy(completedAtElapsedMs = -1), 2_000))
+        assertEquals(SpeedResultNetwork.SAME, SpeedDiagnostics.resultNetwork(measured, 42))
+        assertEquals(SpeedResultNetwork.DIFFERENT_OR_UNAVAILABLE, SpeedDiagnostics.resultNetwork(measured, 77))
+        assertEquals(SpeedResultNetwork.DIFFERENT_OR_UNAVAILABLE, SpeedDiagnostics.resultNetwork(measured, null))
+        assertEquals(SpeedResultNetwork.UNKNOWN, SpeedDiagnostics.resultNetwork(measured.copy(networkHandle = null), 42))
+    }
+
     @Test fun comparisonRequiresSameNetworkFreshOrderedMeasurementsAndMetadata() {
         val first = result()
         val second = result().copy(completedAtElapsedMs = 2_000)

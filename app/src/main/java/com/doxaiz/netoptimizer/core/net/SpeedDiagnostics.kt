@@ -7,8 +7,23 @@ data class SpeedDifference(val downloadMbps: Double?, val uploadMbps: Double?)
 
 enum class SpeedComparisonStatus { READY, INCOMPLETE, MISSING_METADATA, DIFFERENT_NETWORK, EXPIRED, INVALID_TIME }
 
+internal enum class SpeedResultNetwork { SAME, DIFFERENT_OR_UNAVAILABLE, UNKNOWN }
+
 object SpeedDiagnostics {
     const val COMPARISON_WINDOW_MS = 10 * 60_000L
+
+    /** Elapsed realtime survives clock and time-zone changes; invalid metadata stays unknown. */
+    internal fun resultAgeSeconds(result: SpeedResult, nowElapsedMs: Long): Long? {
+        val completed = result.completedAtElapsedMs ?: return null
+        if (completed < 0 || nowElapsedMs < completed) return null
+        return (nowElapsedMs - completed) / 1_000
+    }
+
+    /** Matching handles do not prove uninterrupted connectivity or unchanged conditions. */
+    internal fun resultNetwork(result: SpeedResult, currentNetworkHandle: Long?): SpeedResultNetwork {
+        val measured = result.networkHandle ?: return SpeedResultNetwork.UNKNOWN
+        return if (currentNetworkHandle == measured) SpeedResultNetwork.SAME else SpeedResultNetwork.DIFFERENT_OR_UNAVAILABLE
+    }
 
     /** Same handle at test completion is necessary but cannot prove uninterrupted connectivity between tests. */
     fun comparisonStatus(first: SpeedResult, second: SpeedResult, nowElapsedMs: Long): SpeedComparisonStatus {

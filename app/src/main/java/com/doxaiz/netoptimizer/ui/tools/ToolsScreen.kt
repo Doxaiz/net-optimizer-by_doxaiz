@@ -67,6 +67,8 @@ import com.doxaiz.netoptimizer.core.net.SpeedStatus
 import com.doxaiz.netoptimizer.core.net.BatteryHealth
 import com.doxaiz.netoptimizer.core.net.SpeedDiagnostics
 import com.doxaiz.netoptimizer.core.net.SpeedComparisonStatus
+import com.doxaiz.netoptimizer.core.net.SpeedResultNetwork
+import com.doxaiz.netoptimizer.core.net.CellularNetwork
 import com.doxaiz.netoptimizer.core.net.SpeedHint
 import com.doxaiz.netoptimizer.core.net.NetworkConditionLevel
 import com.doxaiz.netoptimizer.core.net.NetworkConditionPolicy
@@ -130,6 +132,9 @@ fun ToolsScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foregroun
     var speedCancelled by remember { mutableStateOf(false) }
     var speedJob by remember { mutableStateOf<Job?>(null) }
     var speedComparisonClock by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
+    var speedResultClock by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
+    var speedCurrentNetwork by remember { mutableStateOf<Long?>(null) }
+    var speedNetworkChecked by remember { mutableStateOf(false) }
     var networkConditions by remember { mutableStateOf<NetworkConditions?>(null) }
     LaunchedEffect(section, details) { networkConditions = NetworkConditionReader.read(context) }
 
@@ -150,6 +155,18 @@ fun ToolsScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foregroun
     val speedTester = remember { SpeedTester(context.applicationContext) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var foreground by remember(lifecycle) { mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) }
+    LaunchedEffect(speed, foreground, section) {
+        speedNetworkChecked = false
+        speedCurrentNetwork = null
+        if (foreground && section == ToolsSection.TESTS && speed?.status == SpeedStatus.COMPLETED) {
+            while (isActive) {
+                speedCurrentNetwork = CellularNetwork.active(context)?.networkHandle
+                speedResultClock = SystemClock.elapsedRealtime()
+                speedNetworkChecked = true
+                delay(5_000)
+            }
+        }
+    }
     LaunchedEffect(previousSpeed, speed, foreground) {
         speedComparisonClock = SystemClock.elapsedRealtime()
         val firstTime = previousSpeed?.completedAtElapsedMs
@@ -412,6 +429,18 @@ fun ToolsScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foregroun
                                 SpeedStatus.COMPLETED -> if (result.downloadMbps == null || result.uploadMbps == null) "Не все замеры удались: сервер недоступен, ответ неполный или истекло время." else "Скорость зависит от сервера, сигнала и загрузки сети."
                             }
                             Text(message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (result.status == SpeedStatus.COMPLETED && listOf(result.downloadMbps, result.uploadMbps).any { it != null && it.isFinite() && it > 0.0 }) {
+                                val age = SpeedDiagnostics.resultAgeSeconds(result, maxOf(speedResultClock, SystemClock.elapsedRealtime()))
+                                val ageText = when {
+                                    age == null -> "Время замера недоступно."
+                                    age < 60 -> "Замер завершён менее минуты назад."
+                                    else -> "Замер завершён ${age / 60} мин назад."
+                                }
+                                Text("$ageText Это результат прошлого теста, а не текущая скорость.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                if (speedNetworkChecked && SpeedDiagnostics.resultNetwork(result, speedCurrentNetwork) == SpeedResultNetwork.DIFFERENT_OR_UNAVAILABLE) {
+                                    Text("Сеть замера отличается от текущей или недоступна. Для актуальной оценки повторите тест.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
                         }
                         if (speedError) Text("Не удалось выполнить тест. Попробуйте позже.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                         Text(if (details) "Сервер Cloudflare: до 10 МБ скачивания и 5 МБ отдачи плюс служебный трафик. Тест расходует мобильный интернет; соединение и ответ сервера входят во время замера. При сворачивании тест отменяется." else "До 15 МБ данных плюс служебный трафик. Тест останавливается при сворачивании.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
