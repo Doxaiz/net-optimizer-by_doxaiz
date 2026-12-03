@@ -81,7 +81,7 @@ fun OnboardingScreen(onDone: () -> Unit) {
                     if (OnboardingPrefs.loadMode(context) == null) OnboardingPrefs.saveMode(context, WorkMode.NORMAL.name)
                     OnboardingPrefs.setDone(context)
                     onDone()
-                }, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Продолжить") }
+                }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Продолжить") }
                 Text("Можно пропустить и настроить позже.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }

@@ -189,8 +189,8 @@ fun HomeScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foreground
         }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(onClick = onOptimize, enabled = !busy, modifier = Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(18.dp)) { Text("Оптимизировать сеть", style = MaterialTheme.typography.titleMedium) }
-                OutlinedButton(onClick = { measure() }, enabled = !busy, modifier = Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(18.dp)) {
+                Button(onClick = onOptimize, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = RoundedCornerShape(18.dp)) { Text("Оптимизировать сеть", style = MaterialTheme.typography.titleMedium) }
+                OutlinedButton(onClick = { measure() }, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = RoundedCornerShape(18.dp)) {
                     Text(if (busy) "Проверяем…" else if (details) "Проверить связь и DNS" else "Проверить связь")
                 }
                 if (busy) {
