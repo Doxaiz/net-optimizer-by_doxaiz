@@ -36,6 +36,17 @@ class SpeedDiagnosticsTest {
         assertEquals(listOf(SpeedHint.NO_STRONG_INDICATION), SpeedDiagnostics.hints(result(latency = LoadedLatency(-1, Int.MAX_VALUE, 3, 3))))
     }
 
+    @Test fun downloadLoadedLatencyRequiresSuccessfulTransfer() {
+        val high = LoadedLatency(20, 121, 3, 3)
+        assertEquals(listOf(SpeedHint.LOADED_TCP_INCREASE), SpeedDiagnostics.hints(result(latency = high)))
+        for (invalid in listOf(null, 0.0, -1.0, Double.NaN, Double.POSITIVE_INFINITY)) {
+            assertEquals(listOf(SpeedHint.INCOMPLETE), SpeedDiagnostics.hints(result(down = invalid, latency = high)))
+        }
+        // Idle TCP is an independent observation, even if the download did not succeed.
+        assertEquals(listOf(SpeedHint.INCOMPLETE, SpeedHint.HIGH_IDLE_TCP),
+            SpeedDiagnostics.hints(result(down = null, latency = LoadedLatency(151, 300, 3, 3))))
+    }
+
     @Test fun uploadLatencyRequiresSuccessfulTransferAndAtLeastThreeSamples() {
         fun upload(up: Double?, latency: LoadedLatency) = result(up = up).copy(uploadLatency = latency)
         val high = LoadedLatency(20, 121, 3, 3)

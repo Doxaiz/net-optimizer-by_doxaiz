@@ -79,7 +79,8 @@ object SpeedDiagnostics {
         val idle = latency?.idleMedianMs?.takeIf { it >= 0 && latency.idleSuccesses >= 3 }
         val loaded = latency?.loadedMedianMs?.takeIf { it >= 0 && latency.loadedSuccesses >= 3 }
         if (idle != null && idle > 150) hints += SpeedHint.HIGH_IDLE_TCP
-        if (idle != null && loaded != null && loaded.toLong() - idle.toLong() > 100) hints += SpeedHint.LOADED_TCP_INCREASE
+        if (download != null && idle != null && loaded != null && loaded.toLong() - idle.toLong() > 100)
+            hints += SpeedHint.LOADED_TCP_INCREASE
         val uploadLatency = result.uploadLatency
         val uploadIdle = uploadLatency?.idleMedianMs?.takeIf { it >= 0 && uploadLatency.idleSuccesses >= 3 }
         val uploadLoaded = uploadLatency?.loadedMedianMs?.takeIf { it >= 0 && uploadLatency.loadedSuccesses >= 3 }
