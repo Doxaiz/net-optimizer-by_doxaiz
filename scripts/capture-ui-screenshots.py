@@ -60,5 +60,17 @@ try:
     tap("Настройки")
     time.sleep(3)
     shot("09-settings")
+
+    # Review accessibility at an enlarged Android font scale on the same disposable emulator.
+    adb("shell", "settings", "put", "system", "font_scale", "1.5")
+    tap("Главная")
+    time.sleep(3)
+    shot("10-large-font-home")
+    tap("Инструменты")
+    time.sleep(3)
+    shot("11-large-font-tools")
+    tap("Трафик")
+    time.sleep(3)
+    shot("12-large-font-traffic")
 finally:
-    pass
+    adb("shell", "settings", "delete", "system", "font_scale", check=False)
