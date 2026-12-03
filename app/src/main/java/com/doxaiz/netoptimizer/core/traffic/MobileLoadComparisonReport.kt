@@ -5,7 +5,7 @@ internal data class MobileLoadComparisonReport(val headline: String, val explana
 
 internal object MobileLoadComparisonReportBuilder {
     fun build(before: MobileLoadSample, after: MobileLoadSample, nowElapsedMs: Long,
-              reliableNetwork: Boolean? = true): MobileLoadComparisonReport {
+              reliableNetwork: Boolean? = null): MobileLoadComparisonReport {
         val difference = MobileLoadComparison.difference(before, after, nowElapsedMs, reliableNetwork)
         if (difference != null) {
             return MobileLoadComparisonReport(

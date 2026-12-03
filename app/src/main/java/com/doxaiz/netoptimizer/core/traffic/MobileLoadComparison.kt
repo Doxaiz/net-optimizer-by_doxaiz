@@ -20,12 +20,13 @@ internal object MobileLoadComparison {
     }
 
     /**
-     * [reliableNetwork] is null when conditions cannot be read, or false when Android reports the current cellular network as
+     * [reliableNetwork] defaults to unknown; pass true only when conditions were checked for the sampled network.
+     * It is null when conditions cannot be read, or false when Android reports the current cellular network as
      * suspended, captive-portalled or not validated. Such conditions make even a correctly
      * paired comparison meaningless, so no difference is shown.
      */
     fun status(before: MobileLoadSample, after: MobileLoadSample, nowElapsedMs: Long,
-               reliableNetwork: Boolean? = true): MobileLoadComparisonStatus {
+               reliableNetwork: Boolean? = null): MobileLoadComparisonStatus {
         if (!valid(before) || !valid(after)) return MobileLoadComparisonStatus.INVALID_SAMPLE
         if (after.first.elapsedMs < before.last.elapsedMs || nowElapsedMs < after.last.elapsedMs)
             return MobileLoadComparisonStatus.INVALID_TIME
@@ -38,7 +39,7 @@ internal object MobileLoadComparison {
     }
 
     fun difference(before: MobileLoadSample, after: MobileLoadSample, nowElapsedMs: Long,
-                   reliableNetwork: Boolean? = true): MobileLoadDifference? =
+                   reliableNetwork: Boolean? = null): MobileLoadDifference? =
         if (status(before, after, nowElapsedMs, reliableNetwork) == MobileLoadComparisonStatus.READY)
             MobileLoadDifference(after.rxPerSecond - before.rxPerSecond, after.txPerSecond - before.txPerSecond)
         else null
