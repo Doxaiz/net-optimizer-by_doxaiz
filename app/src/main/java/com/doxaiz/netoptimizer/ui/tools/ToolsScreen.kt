@@ -64,6 +64,7 @@ import com.doxaiz.netoptimizer.core.net.PingTester
 import com.doxaiz.netoptimizer.core.net.SpeedResult
 import com.doxaiz.netoptimizer.core.net.SpeedTester
 import com.doxaiz.netoptimizer.core.net.SpeedStatus
+import com.doxaiz.netoptimizer.core.net.SpeedDirection
 import com.doxaiz.netoptimizer.core.net.BatteryHealth
 import com.doxaiz.netoptimizer.core.net.SpeedDiagnostics
 import com.doxaiz.netoptimizer.core.net.SpeedComparisonStatus
@@ -665,6 +666,14 @@ private fun SpeedHints(result: SpeedResult) {
             SpeedHint.NO_STRONG_INDICATION -> "Доступные цифры не вышли за условные пороги этих подсказок; качество связи это не гарантирует."
         }
         Text("• $text", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    val missingLatency = listOf(
+        SpeedDirection.DOWNLOAD to "скачивании",
+        SpeedDirection.UPLOAD to "отдаче"
+    ).filterNot { (direction, _) -> SpeedDiagnostics.loadedLatencyAvailable(result, direction) }
+        .joinToString(" и ") { it.second }
+    if (missingLatency.isNotEmpty()) {
+        Text("Недостаточно данных для сравнения TCP-задержки при $missingLatency. Это не означает, что задержка не выросла.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     Text("Пороги ориентировочные. История трафика не показывает активность сейчас; тест не определяет причину неполадок или работу конкретной игры. Повторный замер снова расходует трафик.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }

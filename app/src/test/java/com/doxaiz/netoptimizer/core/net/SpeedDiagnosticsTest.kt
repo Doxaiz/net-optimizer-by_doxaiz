@@ -48,6 +48,20 @@ class SpeedDiagnosticsTest {
             listOf(SpeedHint.LOADED_TCP_INCREASE, SpeedHint.UPLOAD_LOADED_TCP_INCREASE)))
     }
 
+    @Test fun loadedLatencyAvailabilityRequiresValidTransferAndBothMedians() {
+        val latency = LoadedLatency(20, 40, 3, 3)
+        val complete = result(latency = latency).copy(uploadLatency = latency)
+        assertTrue(SpeedDiagnostics.loadedLatencyAvailable(complete, SpeedDirection.DOWNLOAD))
+        assertTrue(SpeedDiagnostics.loadedLatencyAvailable(complete, SpeedDirection.UPLOAD))
+        assertFalse(SpeedDiagnostics.loadedLatencyAvailable(complete.copy(downloadMbps = null), SpeedDirection.DOWNLOAD))
+        assertFalse(SpeedDiagnostics.loadedLatencyAvailable(complete.copy(uploadMbps = Double.NaN), SpeedDirection.UPLOAD))
+        assertFalse(SpeedDiagnostics.loadedLatencyAvailable(complete.copy(downloadLatency = null), SpeedDirection.DOWNLOAD))
+        assertFalse(SpeedDiagnostics.loadedLatencyAvailable(complete.copy(downloadLatency = latency.copy(loadedSuccesses = 2)), SpeedDirection.DOWNLOAD))
+        assertFalse(SpeedDiagnostics.loadedLatencyAvailable(complete.copy(uploadLatency = latency.copy(idleMedianMs = -1)), SpeedDirection.UPLOAD))
+        assertFalse(SpeedDiagnostics.loadedLatencyAvailable(complete.copy(uploadLatency = latency.copy(loadedMedianMs = null)), SpeedDirection.UPLOAD))
+        assertFalse(SpeedDiagnostics.loadedLatencyAvailable(complete.copy(status = SpeedStatus.NETWORK_CHANGED), SpeedDirection.DOWNLOAD))
+    }
+
     @Test fun statusReflectsBothDirectionsAndRejectsInvalidValues() {
         assertEquals(SpeedDisplayStatus.TESTING, SpeedDiagnostics.displayStatus(result(), true))
         assertEquals(SpeedDisplayStatus.NO_DATA, SpeedDiagnostics.displayStatus(null, false))
