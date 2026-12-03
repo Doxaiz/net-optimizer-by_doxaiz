@@ -203,6 +203,7 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
     var protectedApps by remember { mutableStateOf(monitor.protectedByUser()) }
     var filter by remember { mutableStateOf("all") }
     var notice by remember { mutableStateOf<String?>(null) }
+    var usageAccessError by remember { mutableStateOf(false) }
     var pendingStop by remember { mutableStateOf<AppTraffic?>(null) }
     var pendingBatch by remember { mutableStateOf(false) }
     var selectedApps by remember { mutableStateOf<Map<String, AppTraffic>>(emptyMap()) }
@@ -272,6 +273,10 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
         if (foreground) {
             loading = true
             summary = null
+            // A selection belongs to the history the user actually reviewed, not the next query.
+            selectedApps = emptyMap()
+            pendingBatch = false
+            usageAccessError = false
             try { summary = monitor.summary(period) } finally { loading = false }
         }
     }
@@ -896,7 +901,8 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
                         loading -> Text("Получаем статистику…", style = MaterialTheme.typography.bodySmall)
                         summary?.status == TrafficSummaryStatus.NO_ACCESS -> {
                             Text("Нужен доступ к истории использования приложений.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                            OutlinedButton(onClick = { if (!monitor.openUsageAccess()) notice = "Откройте доступ к истории использования в настройках Android вручную." }) { Text("Предоставить доступ") }
+                            OutlinedButton(onClick = { usageAccessError = !monitor.openUsageAccess() }) { Text("Предоставить доступ") }
+                            if (usageAccessError) Text("Не удалось открыть настройки. Откройте доступ к истории использования в настройках Android вручную.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                         }
                         summary?.status == TrafficSummaryStatus.UNAVAILABLE -> Text("Android не предоставил данные. Попробуйте обновить позже.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                         summary?.apps?.isEmpty() == true -> Text("За этот период данных пока нет или Android их ещё не обновил.", style = MaterialTheme.typography.bodySmall)
@@ -913,7 +919,7 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
             Text("Белый список защищает от остановки в этом приложении. Блокировка сети пока недоступна. Системные компоненты и общие UID защищены автоматически.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(6.dp))
             Text("Выберите ненужные приложения ниже: ${selectedApps.size}/${StopPolicy.MAX_TARGETS}", style = MaterialTheme.typography.bodyMedium)
-            Text("Выбор не означает, что они сейчас нагружают сеть. Команда останавливает приложения целиком и может затронуть уведомления и другие соединения.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Выбор не означает, что они сейчас нагружают сеть. При обновлении истории или смене периода выбор сбрасывается. Команда останавливает приложения целиком и может затронуть уведомления и другие соединения.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Button(onClick = { pendingBatch = true }, enabled = selectedApps.isNotEmpty() && !stopping && !loading, modifier = Modifier.fillMaxWidth()) { Text("Остановить выбранные через Shizuku") }
             if (stopping) TextButton(onClick = { stopJob?.cancel() }) { Text("Отменить оставшиеся команды") }
             if (selectedApps.isNotEmpty() && !stopping) TextButton(onClick = { selectedApps = emptyMap() }) { Text("Очистить выбор") }
