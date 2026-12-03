@@ -215,7 +215,7 @@ fun DoxaizNav(onThemeChange: (DoxaizThemeKind) -> Unit, interfaceMode: Interface
         ) { tab ->
             when (tab) {
                 0 -> HomeScreen(modifier = Modifier.padding(padding), monitor = monitor, foregroundSinceMs = foregroundSince, nowMs = batteryClock, onOptimize = { optimizeRequested = true; selected = 2 }, expert = interfaceMode == InterfaceMode.EXPERT)
-                1 -> ToolsScreen(modifier = Modifier.padding(padding), monitor = monitor, foregroundSinceMs = foregroundSince, nowMs = batteryClock, expert = interfaceMode == InterfaceMode.EXPERT)
+                1 -> ToolsScreen(modifier = Modifier.padding(padding), monitor = monitor, foregroundSinceMs = foregroundSince, nowMs = batteryClock, expert = interfaceMode == InterfaceMode.EXPERT, onOpenSettings = { selected = 4 })
                 2 -> TrafficScreen(modifier = Modifier.padding(padding), expert = interfaceMode == InterfaceMode.EXPERT,
                     optimizationRequested = optimizeRequested, onRequestConsumed = { optimizeRequested = false })
                 3 -> SessionsScreen(

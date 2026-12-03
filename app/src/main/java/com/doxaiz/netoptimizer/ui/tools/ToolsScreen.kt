@@ -95,7 +95,7 @@ private enum class ToolsSection(val label: String) {
 }
 
 @Composable
-fun ToolsScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foregroundSinceMs: Long?, nowMs: Long, expert: Boolean) {
+fun ToolsScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foregroundSinceMs: Long?, nowMs: Long, expert: Boolean, onOpenSettings: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val rawSignal by monitor.state.collectAsState()
@@ -289,9 +289,7 @@ fun ToolsScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foregroun
                         RadarCanvas(rsrp = signal.rsrp, soundOn = soundOn, vibOn = vibOn)
                         Text(if (signal.rsrp in -160..-30) "${signal.rsrp} dBm" else "Нет данных о сигнале", style = MaterialTheme.typography.headlineSmall)
                         if (signal.rsrp !in -160..-30) {
-                            SignalHelpPolicy.missingSignalHint(freshness, rawSignal.hasPermission)?.let {
-                                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
+                            SignalMissingGuidance(freshness, rawSignal.hasPermission, onOpenSettings)
                         }
                         val freshnessText = when (freshness) {
                             SignalFreshnessStatus.STALE_MODEM -> "Сведения от модема старше 30 секунд. Показания скрыты, звук и вибрация отключены до обновления."
@@ -626,6 +624,15 @@ fun ToolsScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foregroun
                 }
             }
         }
+    }
+}
+
+@Composable
+internal fun SignalMissingGuidance(freshness: SignalFreshnessStatus, hasPermission: Boolean, onOpenSettings: () -> Unit) {
+    val hint = SignalHelpPolicy.missingSignalHint(freshness, hasPermission) ?: return
+    Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (!hasPermission) {
+        TextButton(onClick = onOpenSettings) { Text("Открыть настройки приложения") }
     }
 }
 
