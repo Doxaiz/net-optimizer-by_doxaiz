@@ -728,7 +728,10 @@ private fun SignalHistoryCard(points: List<SignalObservation>, nowMs: Long) {
             if (valid.isEmpty()) {
                 Text("Ожидаем данные LTE или 5G от телефона.", style = MaterialTheme.typography.bodyMedium)
             } else {
-                Text("За видимый период: ${valid.minOrNull()}…${valid.maxOrNull()} дБм", style = MaterialTheme.typography.titleSmall, color = lineColor)
+                val ranges = SignalHistory.rangesByTechnology(points)
+                Text("За видимый период: " + ranges.entries.joinToString(" · ") { (technology, range) ->
+                    "$technology ${range.first}…${range.last} дБм"
+                }, style = MaterialTheme.typography.titleSmall, color = lineColor)
                 Text("Последний опрос: ${ageSeconds ?: 0} с назад${if (newest?.rsrp == null) " · нет данных" else ""}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Canvas(Modifier.fillMaxWidth().height(96.dp)) {
                     val earliest = points.firstOrNull()?.atMs ?: nowMs

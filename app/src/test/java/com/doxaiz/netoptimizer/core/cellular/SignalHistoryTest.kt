@@ -32,6 +32,20 @@ class SignalHistoryTest {
         assertTrue(SignalHistory.trim(history, 0).isEmpty()) // reject future timestamps
     }
 
+    @Test fun rangesKeepTechnologiesSeparateAndIgnoreMissingOrInvalidReadings() {
+        val points = listOf(
+            SignalObservation(1_000, -100, "4G"),
+            SignalObservation(4_000, -90, "4G"),
+            SignalObservation(7_000, -120, "5G"),
+            SignalObservation(10_000, null, "5G"),
+            SignalObservation(13_000, -10, "5G"),
+            SignalObservation(16_000, -80, null)
+        )
+        assertEquals(mapOf("4G" to (-100..-90), "5G" to (-120..-120)), SignalHistory.rangesByTechnology(points))
+        assertTrue(SignalHistory.rangesByTechnology(emptyList()).isEmpty())
+        assertTrue(SignalHistory.rangesByTechnology(listOf(SignalObservation(1, null, "4G"))).isEmpty())
+    }
+
     @Test fun breaksLinesForUnavailableReadingsTechnologyChangeAndLongGaps() {
         val a = SignalObservation(1_000, -100, "4G")
         assertTrue(SignalHistory.canConnect(a, SignalObservation(4_000, -99, "4G")))

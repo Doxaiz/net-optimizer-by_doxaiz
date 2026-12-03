@@ -18,6 +18,13 @@ object SignalHistory {
     fun trim(previous: List<SignalObservation>, nowMs: Long): List<SignalObservation> =
         previous.filter { it.atMs <= nowMs && nowMs - it.atMs <= WINDOW_MS }.takeLast(MAX_POINTS)
 
+    /** Ranges are kept separate: LTE and 5G observations are not a single continuous series. */
+    fun rangesByTechnology(points: List<SignalObservation>): Map<String, IntRange> =
+        listOf("4G", "5G").mapNotNull { technology ->
+            val values = points.filter { it.technology == technology }.mapNotNull { it.rsrp?.takeIf { value -> value in -160..-30 } }
+            if (values.isEmpty()) null else technology to (values.minOrNull()!!..values.maxOrNull()!!)
+        }.toMap()
+
     fun canConnect(first: SignalObservation, second: SignalObservation): Boolean =
         first.rsrp != null && second.rsrp != null && first.technology != null &&
             first.technology == second.technology && second.atMs > first.atMs &&
