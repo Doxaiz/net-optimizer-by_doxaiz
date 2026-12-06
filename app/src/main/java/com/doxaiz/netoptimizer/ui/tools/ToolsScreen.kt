@@ -692,12 +692,7 @@ private fun SpeedComparison(first: SpeedResult, second: SpeedResult, nowElapsedM
     Spacer(Modifier.height(8.dp))
     Text("ДВА ЗАМЕРА", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
     fun formatted(value: Double?) = SpeedValueFormat.mbps(value) ?: "—"
-    fun change(value: Double?) = when {
-        value == null -> "разница недоступна"
-        kotlin.math.abs(value) < 0.05 -> "разница ≈0,0 Мбит/с"
-        value > 0 -> "разница +%.1f Мбит/с".format(value)
-        else -> "разница %.1f Мбит/с".format(value)
-    }
+    fun change(value: Double?) = SpeedValueFormat.difference(value)
     val firstComplete = first.takeIf { it.status == SpeedStatus.COMPLETED }
     val secondComplete = second.takeIf { it.status == SpeedStatus.COMPLETED }
     Text("Скачивание: ${formatted(firstComplete?.downloadMbps)} → ${formatted(secondComplete?.downloadMbps)} Мбит/с · ${change(delta?.downloadMbps)}", style = MaterialTheme.typography.bodySmall)
