@@ -183,7 +183,9 @@ fun HomeScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foreground
                         if (validSignal) "Сигнал получен" else "Нет данных о соте",
                         if (validSignal) PillTone.GOOD else PillTone.NEUTRAL
                     )
-                    StatusPill(signal.networkType, PillTone.NEUTRAL)
+                    if (signal.networkType != "—" && signal.networkType.isNotBlank()) {
+                        StatusPill(signal.networkType, PillTone.NEUTRAL)
+                    }
                 }
             }
         }
