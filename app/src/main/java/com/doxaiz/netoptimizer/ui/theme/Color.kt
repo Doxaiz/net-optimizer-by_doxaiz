@@ -3,15 +3,16 @@ package com.doxaiz.netoptimizer.ui.theme
 import androidx.compose.ui.graphics.Color
 
 // Фирменная палитра Doxaiz
-val DoxaizBg = Color(0xFF070B14)
-val DoxaizBg2 = Color(0xFF05080F)
-val DoxaizCard = Color(0xFF101A2E)
-val DoxaizCard2 = Color(0xFF0B1322)
-val DoxaizLine = Color(0xFF1D2C4A)
-val DoxaizLine2 = Color(0xFF2A3D63)
-val DoxaizTxt = Color(0xFFE8EEF7)
-val DoxaizMut = Color(0xFF8FA3C0)
-val DoxaizMut2 = Color(0xFF9FB2CC)
+val DoxaizBg = Color(0xFF11131F)
+val DoxaizBg2 = Color(0xFF0C0E18)
+val DoxaizCard = Color(0xFF292C3B)
+val DoxaizCard2 = Color(0xFF1D202E)
+val DoxaizLine = Color(0xFF60647B)
+val DoxaizLine2 = Color(0xFF777B92)
+val DoxaizTxt = Color(0xFFF1F0FA)
+val DoxaizMut = Color(0xFFB7BAD0)
+val DoxaizMut2 = Color(0xFFC2C5D9)
+val AuroraLavender = Color(0xFFB5A5FF)
 val AccentCyan = Color(0xFF00E5FF)      // Обычный режим
 val AccentViolet = Color(0xFF8B5CF6)    // Режим Игра
 val AccentGreen = Color(0xFF00E676)     // USB-модем / отлично

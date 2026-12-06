@@ -76,8 +76,6 @@ import com.doxaiz.netoptimizer.ui.onboarding.OnboardingScreen
 import com.doxaiz.netoptimizer.ui.sessions.SessionsScreen
 import com.doxaiz.netoptimizer.ui.settings.SettingsScreen
 import com.doxaiz.netoptimizer.ui.theme.DoxaizThemeKind
-import com.doxaiz.netoptimizer.ui.theme.AccentCyan
-import com.doxaiz.netoptimizer.ui.theme.AccentViolet
 import com.doxaiz.netoptimizer.ui.tools.ToolsScreen
 import com.doxaiz.netoptimizer.ui.traffic.TrafficScreen
 
@@ -151,7 +149,7 @@ fun DoxaizNav(onThemeChange: (DoxaizThemeKind) -> Unit, interfaceMode: Interface
                                 Modifier
                                     .size(30.dp)
                                     .clip(RoundedCornerShape(10.dp))
-                                    .background(Brush.linearGradient(listOf(AccentCyan, AccentViolet))),
+                                    .background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.secondary))),
                                 contentAlignment = Alignment.Center
                             ) { Text("N", style = MaterialTheme.typography.titleSmall, color = Color.Black) }
                             Spacer(Modifier.width(10.dp))
@@ -166,7 +164,7 @@ fun DoxaizNav(onThemeChange: (DoxaizThemeKind) -> Unit, interfaceMode: Interface
                     Modifier
                         .fillMaxWidth()
                         .height(2.dp)
-                        .background(Brush.horizontalGradient(listOf(AccentCyan.copy(alpha = .7f), AccentViolet.copy(alpha = .5f), Color.Transparent)))
+                        .background(Brush.horizontalGradient(listOf(MaterialTheme.colorScheme.primary.copy(alpha = .7f), MaterialTheme.colorScheme.secondary.copy(alpha = .35f), Color.Transparent)))
                 )
                 val now = maxOf(batteryClock, SystemClock.elapsedRealtime())
                 val start = foregroundSince

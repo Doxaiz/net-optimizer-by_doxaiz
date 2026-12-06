@@ -176,7 +176,7 @@ fun HomeScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foreground
                     else -> "Замеры работают и без данных о сигнале"
                 },
                 valueColor = if (validSignal) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                accent = if (validSignal) AccentCyan else MaterialTheme.colorScheme.outline
+                accent = if (validSignal) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     StatusPill(

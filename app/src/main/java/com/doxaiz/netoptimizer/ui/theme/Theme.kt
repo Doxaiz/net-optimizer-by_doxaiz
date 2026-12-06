@@ -23,17 +23,21 @@ private val CyberTxt = Color(0xFFF2F7FF)
 private val CyberMut = Color(0xFFA9C0E4)
 private val CyberLine = Color(0xFF16264A)
 
-private val AuroraScheme = darkColorScheme(
-    primary = AccentCyan,
-    secondary = AccentViolet,
+internal val AuroraScheme = darkColorScheme(
+    primary = AuroraLavender,
+    onPrimary = Color(0xFF211943),
+    primaryContainer = Color(0xFF40365E),
+    onPrimaryContainer = Color(0xFFF0E8FF),
+    secondary = AccentCyan,
     tertiary = AccentGreen,
     background = DoxaizBg,
-    surface = DoxaizCard,
+    surface = DoxaizCard2,
     surfaceVariant = DoxaizCard,
     onBackground = DoxaizTxt,
     onSurface = DoxaizTxt,
     onSurfaceVariant = DoxaizMut2,
-    outline = DoxaizLine
+    outline = DoxaizLine,
+    outlineVariant = DoxaizLine
 )
 
 private val CyberScheme = darkColorScheme(

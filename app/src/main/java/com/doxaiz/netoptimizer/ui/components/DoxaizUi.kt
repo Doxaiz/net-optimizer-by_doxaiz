@@ -28,10 +28,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.doxaiz.netoptimizer.ui.theme.AccentAmber
-import com.doxaiz.netoptimizer.ui.theme.AccentCyan
 import com.doxaiz.netoptimizer.ui.theme.AccentGreen
 import com.doxaiz.netoptimizer.ui.theme.AccentRed
-import com.doxaiz.netoptimizer.ui.theme.AccentViolet
 
 /** Shared visual language: one place for cards, section labels and status pills. */
 object DoxaizStyle {
@@ -53,7 +51,7 @@ fun SectionHeader(label: String, caption: String? = null, modifier: Modifier = M
                 Modifier
                     .size(width = 3.dp, height = 14.dp)
                     .clip(RoundedCornerShape(2.dp))
-                    .background(Brush.verticalGradient(listOf(AccentCyan, AccentViolet)))
+                    .background(Brush.verticalGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.secondary)))
             )
             Spacer(Modifier.size(8.dp))
             Text(
@@ -101,7 +99,7 @@ fun HeroPanel(
     caption: String?,
     modifier: Modifier = Modifier,
     valueColor: Color = MaterialTheme.colorScheme.primary,
-    accent: Color = AccentCyan,
+    accent: Color = MaterialTheme.colorScheme.primary,
     content: @Composable (() -> Unit)? = null
 ) {
     Surface(
