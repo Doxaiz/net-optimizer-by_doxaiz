@@ -10,7 +10,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import rikka.shizuku.Shizuku
 import com.doxaiz.netoptimizer.core.shizuku.ShizukuManager
 import com.doxaiz.netoptimizer.core.util.ThemePrefs
 import com.doxaiz.netoptimizer.core.util.InterfaceMode
@@ -33,15 +37,25 @@ fun SettingsScreen(
     var shizukuStatus by remember { mutableStateOf(ShizukuManager.status()) }
     var permissionError by remember { mutableStateOf(false) }
 
-    // Слушаем изменения статуса Shizuku (запуск, разрешение)
-    DisposableEffect(Unit) {
-        val listener = object : rikka.shizuku.Shizuku.OnBinderReceivedListener {
-            override fun onBinderReceived() {
-                shizukuStatus = ShizukuManager.status()
-            }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle) {
+        fun refresh() { shizukuStatus = ShizukuManager.status() }
+        val received = Shizuku.OnBinderReceivedListener { refresh() }
+        val dead = Shizuku.OnBinderDeadListener { refresh() }
+        val permission = Shizuku.OnRequestPermissionResultListener { code, _ ->
+            if (code == 1001) refresh()
         }
-        ShizukuManager.addListener(listener)
-        onDispose { ShizukuManager.removeListener(listener) }
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) refresh() }
+        lifecycle.addObserver(observer)
+        ShizukuManager.addListener(received)
+        try { Shizuku.addBinderDeadListener(dead) } catch (_: Exception) { }
+        try { Shizuku.addRequestPermissionResultListener(permission) } catch (_: Exception) { }
+        onDispose {
+            lifecycle.removeObserver(observer)
+            ShizukuManager.removeListener(received)
+            try { Shizuku.removeBinderDeadListener(dead) } catch (_: Exception) { }
+            try { Shizuku.removeRequestPermissionResultListener(permission) } catch (_: Exception) { }
+        }
     }
 
     LazyColumn(modifier = modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -58,9 +72,9 @@ fun SettingsScreen(
                         FilterChip(selected = interfaceMode == InterfaceMode.SIMPLE, onClick = { onInterfaceModeChange(InterfaceMode.SIMPLE) }, label = { Text("Обычный") })
                         FilterChip(selected = interfaceMode == InterfaceMode.EXPERT, onClick = { onInterfaceModeChange(InterfaceMode.EXPERT) }, label = { Text("Эксперт") })
                     }
-                    Text(if (interfaceMode == InterfaceMode.SIMPLE) "Основные действия видны сразу, подробности можно раскрыть на каждом экране." else "Все доступные показатели и инструменты видны сразу.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(if (interfaceMode == InterfaceMode.SIMPLE) "Основные действия видны сразу; подробности можно раскрыть." else "Все доступные показатели и инструменты видны сразу.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     OutlinedButton(onClick = onOpenSetup, modifier = Modifier.fillMaxWidth()) { Text("Подготовка и доступы") }
-                    Text("Можно повторить настройку; активная сессия перейдёт на паузу. Данные истории сохранятся.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("При повторной настройке сессия встанет на паузу. История сохранится.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -131,7 +145,7 @@ fun SettingsScreen(
                     if (shizukuStatus != ShizukuManager.Status.READY) {
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            "Как установить: 1) Скачайте Shizuku из Play Market или GitHub. 2) Запустите его и следуйте инструкции (для Infinix XOS — через беспроводную отладку). 3) Вернитесь сюда и нажмите «Разрешить».",
+                            "Установите Shizuku из Play Market или GitHub и следуйте его инструкции. Затем вернитесь сюда и нажмите «Разрешить».",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
