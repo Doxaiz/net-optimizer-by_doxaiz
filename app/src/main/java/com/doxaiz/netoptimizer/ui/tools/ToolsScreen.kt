@@ -668,8 +668,8 @@ private fun SpeedHints(result: SpeedResult) {
             SpeedHint.SLOW_DOWNLOAD -> "Скачивание ниже условных 2 Мбит/с: большие файлы могут загружаться долго."
             SpeedHint.SLOW_UPLOAD -> "Отдача ниже условного 1 Мбит/с: отправка больших файлов может занять больше времени."
             SpeedHint.HIGH_IDLE_TCP -> "TCP-подключение к 1.1.1.1 до скачивания заняло более 150 мс. Это не пинг игрового сервера."
-            SpeedHint.LOADED_TCP_INCREASE -> "При скачивании TCP вырос более чем на 100 мс. Попробуйте приостановить крупные скачивания на телефоне и подключённых устройствах и повторить замер. В разделе «Трафик» можно посмотреть историю по скачиванию."
-            SpeedHint.UPLOAD_LOADED_TCP_INCREASE -> "При отдаче TCP вырос более чем на 100 мс. Попробуйте приостановить отправку файлов, резервное копирование и обновления на телефоне и подключённых устройствах, затем повторите замер. В разделе «Трафик» можно посмотреть историю по отдаче."
+            SpeedHint.LOADED_TCP_INCREASE -> "При скачивании TCP-задержка выросла более чем на 100 мс. Остановите крупные загрузки и повторите замер."
+            SpeedHint.UPLOAD_LOADED_TCP_INCREASE -> "При отдаче TCP-задержка выросла более чем на 100 мс. Приостановите отправку файлов и повторите замер."
             SpeedHint.NO_STRONG_INDICATION -> "Доступные цифры не вышли за условные пороги этих подсказок; качество связи это не гарантирует."
         }
         Text("• $text", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -682,7 +682,7 @@ private fun SpeedHints(result: SpeedResult) {
     if (missingLatency.isNotEmpty()) {
         Text("Недостаточно данных для сравнения TCP-задержки при $missingLatency. Это не означает, что задержка не выросла.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    Text("Пороги ориентировочные. История трафика не показывает активность сейчас; тест не определяет причину неполадок или работу конкретной игры. Повторный замер снова расходует трафик.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text("Пороги условные. Тест не определяет причину неполадок или качество игры. Повторный замер расходует трафик.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable
@@ -747,7 +747,7 @@ internal fun SignalHistoryCard(points: List<SignalObservation>, nowMs: Long) {
                 }
                 Text("Прошлое ← → сейчас · сверху −30, снизу −160 дБм. Разрывы — нет данных, большой перерыв или смена 4G/5G.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Text("Снимки опроса примерно раз в 3 с, до 2 минут и только пока открыт этот раздел. Одна и та же запись модема может повторяться; устаревшие данные не рисуются, а если время модема неизвестно — свежесть не гарантирована. При выходе история очищается.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("До 2 минут опросов, только пока открыт раздел. Устаревшие данные скрыты; если их возраст неизвестен, свежесть не гарантирована. При выходе история очищается.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

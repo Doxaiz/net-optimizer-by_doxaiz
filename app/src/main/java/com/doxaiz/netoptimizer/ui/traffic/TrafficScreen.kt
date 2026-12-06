@@ -1021,7 +1021,7 @@ private fun LoadOptimizationCard(
     Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("СНИЗИТЬ НАГРУЗКУ НА СЕТЬ", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-            Text("Ограничение фоновых загрузок может освободить канал.", style = MaterialTheme.typography.titleSmall)
+            Text("Меньше фоновых загрузок — больше свободного канала.", style = MaterialTheme.typography.titleSmall)
             Button(onClick = onOptimize, enabled = !dataSaverBusy && state.phase != LoadPhase.BASELINE && state.phase != LoadPhase.CHECKING, modifier = Modifier.fillMaxWidth()) { Text("Оптимизировать сеть") }
             OutlinedButton(onClick = onManualApps, enabled = !manualAppBusy && !dataSaverBusy, modifier = Modifier.fillMaxWidth()) { Text("Настроить фон приложений") }
             manualAppNotice?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
@@ -1057,7 +1057,7 @@ private fun LoadOptimizationCard(
                 }
                 Text("Это разница двух замеров, причина изменения неизвестна.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if (state.before != null) Text("Медиана и максимум относятся только к успешным подключениям короткой серии; неудачи показаны отдельно. Это не пинг игры. Средняя передача — по всем мобильным интерфейсам между снимками счётчиков вокруг серии TCP, включая трафик самого теста. Серии менее секунды и недоступные счётчики не показываются. Это не нагрузка отдельного приложения и не доказательство причины задержки; данные Android и учёт раздачи могут запаздывать или отличаться.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (state.before != null) Text("Задержка — только успешные подключения к выбранному адресу, не пинг игры. Трафик общий для мобильных интерфейсов, включая тест; он может запаздывать и не показывает активность отдельных приложений.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (!optimizationRunning && details && state.message.isNotEmpty())
                 Text(state.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (!optimizationRunning && details) {
@@ -1079,7 +1079,7 @@ private fun LoadOptimizationCard(
                 DataSaverStatus.UNKNOWN -> "неизвестно"
             }, style = MaterialTheme.typography.bodySmall)
             if (globalDataSaver != null) Text("Экономия трафика Android: " + if (globalDataSaver) "включена" else "выключена", style = MaterialTheme.typography.titleSmall)
-            Text("Ограничивает часть фоновых загрузок на лимитных сетях. Эффект не гарантирован.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("На лимитных сетях ограничивает фоновые загрузки. Эффект не гарантирован.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (globalDataSaver != null) {
                 val enable = !globalDataSaver
                 Button(onClick = { onDirectChange(enable) }, enabled = !dataSaverBusy && state.phase != LoadPhase.BASELINE && state.phase != LoadPhase.CHECKING, modifier = Modifier.fillMaxWidth()) {
@@ -1089,9 +1089,9 @@ private fun LoadOptimizationCard(
             OutlinedButton(onClick = { settingsUnavailable = !openDataSaver() }, enabled = !dataSaverBusy && state.phase != LoadPhase.BASELINE && state.phase != LoadPhase.CHECKING, modifier = Modifier.fillMaxWidth()) { Text("Настроить экономию трафика") }
             dataSaverMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
             if (settingsUnavailable) Text("Не удалось открыть настройки. Найдите «Экономия трафика» в настройках Android вручную.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-            Text("Настройка общая для устройства и может задержать уведомления. Без Shizuku включите её в Android.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("TCP-задержка до выбранного адреса, не скорость и не пинг игры.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Настройка действует на всё устройство и может задержать уведомления. Без Shizuku настройте её в Android.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (details) {
+                Text("TCP-задержка до выбранного адреса — не скорость и не пинг игры.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("Шесть TCP-подключений к одному IP с паузой 1 секунда между попытками; требуется минимум четыре ответа. Даже такая короткая серия не отражает все будущие изменения сети. При USB-модеме проверьте загрузки на ПК. Остановка приложений доступна ниже после подтверждения и влияет на всё приложение.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("Для сравнения скорости используйте два спидтеста в Инструменты → Замеры (до 15 МБ каждый). При сворачивании текущий замер отменяется; разница доступна менее 10 минут после первого замера, если сеть совпадает. Это не гарантирует непрерывность связи между замерами.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
