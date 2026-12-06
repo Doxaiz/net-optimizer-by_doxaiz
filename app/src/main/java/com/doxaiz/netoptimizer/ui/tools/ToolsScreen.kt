@@ -716,10 +716,9 @@ private fun SpeedComparison(first: SpeedResult, second: SpeedResult, nowElapsedM
 }
 
 @Composable
-private fun SignalHistoryCard(points: List<SignalObservation>, nowMs: Long) {
+internal fun SignalHistoryCard(points: List<SignalObservation>, nowMs: Long) {
     val valid = points.mapNotNull { it.rsrp }
-    val newest = points.lastOrNull()
-    val ageSeconds = newest?.let { ((nowMs - it.atMs).coerceAtLeast(0) / 1000) }
+    val latestLabel = SignalHistory.latestLabel(points, nowMs)
     val lineColor = MaterialTheme.colorScheme.primary
     val gridColor = MaterialTheme.colorScheme.outlineVariant
     Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
@@ -732,7 +731,9 @@ private fun SignalHistoryCard(points: List<SignalObservation>, nowMs: Long) {
                 Text("За видимый период: " + ranges.entries.joinToString(" · ") { (technology, range) ->
                     "$technology ${range.first}…${range.last} дБм"
                 }, style = MaterialTheme.typography.titleSmall, color = lineColor)
-                Text("Последний опрос: ${ageSeconds ?: 0} с назад${if (newest?.rsrp == null) " · нет данных" else ""}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (latestLabel != null) {
+                    Text(latestLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 Canvas(Modifier.fillMaxWidth().height(96.dp)) {
                     val earliest = points.firstOrNull()?.atMs ?: nowMs
                     val span = (nowMs - earliest).coerceIn(30_000L, SignalHistory.WINDOW_MS).toFloat()

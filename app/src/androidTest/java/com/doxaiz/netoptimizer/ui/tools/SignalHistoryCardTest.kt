@@ -1,0 +1,27 @@
+package com.doxaiz.netoptimizer.ui.tools
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.doxaiz.netoptimizer.core.cellular.SignalObservation
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class SignalHistoryCardTest {
+    @get:Rule val compose = createComposeRule()
+
+    @Test fun latestPollIsAvailableAsText() {
+        compose.setContent { SignalHistoryCard(listOf(SignalObservation(1_000, -95, "4G")), 4_000) }
+        compose.onNodeWithText("Последний опрос: 3 с назад · 4G · -95 дБм").assertIsDisplayed()
+    }
+
+    @Test fun missingLatestPollDoesNotPresentOldValueAsCurrent() {
+        compose.setContent {
+            SignalHistoryCard(listOf(SignalObservation(1_000, -95, "4G"), SignalObservation(4_000, null, "5G")), 4_000)
+        }
+        compose.onNodeWithText("Последний опрос: 0 с назад · нет данных").assertIsDisplayed()
+    }
+}

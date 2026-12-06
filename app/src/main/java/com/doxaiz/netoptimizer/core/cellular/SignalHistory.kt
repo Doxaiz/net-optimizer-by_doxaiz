@@ -18,6 +18,17 @@ object SignalHistory {
     fun trim(previous: List<SignalObservation>, nowMs: Long): List<SignalObservation> =
         previous.filter { it.atMs <= nowMs && nowMs - it.atMs <= WINDOW_MS }.takeLast(MAX_POINTS)
 
+    /** Describe the latest poll, not the last successful value from an earlier poll. */
+    fun latestLabel(points: List<SignalObservation>, nowMs: Long): String? {
+        val newest = points.lastOrNull() ?: return null
+        if (newest.atMs < 0 || newest.atMs > nowMs) return null
+        val ageSeconds = (nowMs - newest.atMs) / 1_000
+        val value = newest.rsrp?.takeIf { it in -160..-30 }
+        val technology = newest.technology?.takeIf { it == "4G" || it == "5G" }
+        val reading = if (value != null && technology != null) "$technology · $value дБм" else "нет данных"
+        return "Последний опрос: $ageSeconds с назад · $reading"
+    }
+
     /** Ranges are kept separate: LTE and 5G observations are not a single continuous series. */
     fun rangesByTechnology(points: List<SignalObservation>): Map<String, IntRange> =
         listOf("4G", "5G").mapNotNull { technology ->

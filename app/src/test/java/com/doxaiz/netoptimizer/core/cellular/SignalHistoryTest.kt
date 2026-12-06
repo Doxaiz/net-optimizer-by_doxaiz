@@ -32,6 +32,17 @@ class SignalHistoryTest {
         assertTrue(SignalHistory.trim(history, 0).isEmpty()) // reject future timestamps
     }
 
+    @Test fun latestLabelUsesLatestPollAndNeverReusesAnOlderValue() {
+        val valid = SignalObservation(1_000, -95, "4G")
+        assertEquals("Последний опрос: 3 с назад · 4G · -95 дБм", SignalHistory.latestLabel(listOf(valid), 4_999))
+        assertEquals("Последний опрос: 0 с назад · нет данных", SignalHistory.latestLabel(listOf(valid, SignalObservation(4_000, null, "5G")), 4_000))
+        assertEquals("Последний опрос: 0 с назад · нет данных", SignalHistory.latestLabel(listOf(SignalObservation(4_000, -20, "5G")), 4_000))
+        assertEquals("Последний опрос: 0 с назад · нет данных", SignalHistory.latestLabel(listOf(SignalObservation(4_000, -95, null)), 4_000))
+        assertNull(SignalHistory.latestLabel(emptyList(), 4_000))
+        assertNull(SignalHistory.latestLabel(listOf(valid), 999))
+        assertNull(SignalHistory.latestLabel(listOf(SignalObservation(-1, -95, "4G")), 1_000))
+    }
+
     @Test fun rangesKeepTechnologiesSeparateAndIgnoreMissingOrInvalidReadings() {
         val points = listOf(
             SignalObservation(1_000, -100, "4G"),

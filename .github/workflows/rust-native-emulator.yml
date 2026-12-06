@@ -58,6 +58,7 @@ jobs:
             bash scripts/run-rust-instrumentation.sh com.doxaiz.netoptimizer.core.traffic.TrafficRankingInstrumentedTest ${{ matrix.page_size }}
             bash scripts/run-rust-instrumentation.sh com.doxaiz.netoptimizer.ui.tools.NetworkConditionsCardTest ${{ matrix.page_size }}
             bash scripts/run-rust-instrumentation.sh com.doxaiz.netoptimizer.ui.tools.SignalMissingGuidanceTest ${{ matrix.page_size }}
+            bash scripts/run-rust-instrumentation.sh com.doxaiz.netoptimizer.ui.tools.SignalHistoryCardTest ${{ matrix.page_size }}
 
   fallback:
     runs-on: ubuntu-latest
