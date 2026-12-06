@@ -113,7 +113,7 @@ fun SessionsScreen(modifier: Modifier = Modifier, controller: SessionController,
         item {
             Text("СЕССИИ", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             Text("История соединения", style = MaterialTheme.typography.headlineMedium)
-            Text("Замеры задержки с паузами; сравнение доступно для двух сохранённых сессий.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Измеряйте задержку и сравнивайте сохранённые сессии.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (!expert) TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) "Скрыть дополнительные действия" else "Показать дополнительные действия") }
         }
         item {
@@ -128,8 +128,8 @@ fun SessionsScreen(modifier: Modifier = Modifier, controller: SessionController,
                         SessionPhase.SAVING -> "СОХРАНЕНИЕ"
                     }, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                     Text("%02d:%02d".format(state.seconds / 60, state.seconds % 60), style = MaterialTheme.typography.headlineMedium)
-                    Text("TCP-задержка до Яндекса · успешных серий: ${state.progress.sampleCount}. Можно переключать вкладки; при сворачивании или заряде ниже 20% сессия ставится на паузу.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (details) Text("Черновик записывается на телефон примерно раз в 5 секунд и при паузе. При внезапном сбое последние данные могут не сохраниться; после восстановления замер остаётся на паузе.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("TCP до Яндекса · успешных серий: ${state.progress.sampleCount}. При сворачивании или заряде ниже 20% — пауза.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (details) Text("Черновик сохраняется на телефон примерно каждые 5 секунд и при паузе. При сбое последние данные могут потеряться; после восстановления замер на паузе.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (state.message.isNotEmpty()) Text(state.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     when (state.phase) {
                         SessionPhase.IDLE, SessionPhase.PAUSED -> {
@@ -171,10 +171,10 @@ fun SessionsScreen(modifier: Modifier = Modifier, controller: SessionController,
                     SessionMetric("Неудачные TCP-подключения", percent(detail.lossPercent), SessionInsights.failureLevel(detail.lossPercent), "Доля неудачных попыток подключения к сайту, не потери пакетов в игре.")
                     Text("Наибольшая средняя задержка серии: ${ms(detail.maxPingMs)} · Длительность: ${SessionInsights.formatDuration(detail.durationSec)}", style = MaterialTheme.typography.bodySmall)
                     val signal = if (detail.avgRsrp in -160..-30) "${detail.avgRsrp} дБм" else "нет данных"
-                    Text("При сохранении: ${detail.operator} · сигнал $signal · диапазон ${detail.band}. Это не средний сигнал сессии; старые записи могут содержать устаревшие показания.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("При сохранении: ${detail.operator} · сигнал $signal · диапазон ${detail.band}. Это не средний сигнал; старые данные могут устареть.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text("ГРАФИК TCP-ЗАДЕРЖКИ", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                     PingGraph(SessionInsights.historyValues(detail.pingHistory))
-                    Text("Последние до 120 успешных серий: каждая точка — среднее успешных подключений. Неудачные серии и интервалы пауз на графике не показаны.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("До 120 успешных серий: точка — среднее подключений. Неудачные серии и паузы не показаны.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = {
                             scope.launch {
@@ -196,7 +196,7 @@ fun SessionsScreen(modifier: Modifier = Modifier, controller: SessionController,
             }, enabled = sessions.isNotEmpty() && !exporting && !pickerPending, modifier = Modifier.fillMaxWidth()) {
                 Text(if (exporting) "Сохраняем CSV…" else "Экспортировать историю в CSV")
             }
-            if (details) Text("Только сохранённые сессии, без черновика. CSV содержит даты, оператора и замеры, не зашифрован и не восстанавливается в приложении; выберите «Загрузки» вне папки приложения. При выборе облака файл передаётся выбранному сервису. Не закрывайте экран до завершения.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (details) Text("CSV содержит сохранённые сессии, без черновика: даты, оператора и замеры. Файл не зашифрован и не импортируется обратно. Выберите «Загрузки» вне папки приложения; при выборе облака файл уйдёт в облако. Не закрывайте экран до завершения.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (state.phase == SessionPhase.RUNNING) Text("При выборе файла активная сессия может перейти на паузу.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (exportMessage.isNotEmpty()) Text(exportMessage, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (operationMessage.isNotEmpty()) Text(operationMessage, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -263,7 +263,7 @@ private fun ComparisonCard(a: SessionEntity, b: SessionEntity) {
                 else -> "Во второй сессии средняя задержка выше на $delta мс."
             }
             Text(difference, style = MaterialTheme.typography.bodyMedium)
-            Text("Это среднее серий TCP-подключений до сайта, не пинг игрового сервера. Условия сети и время замеров могут отличаться; разница не доказывает улучшение.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Это TCP до сайта, не пинг игры. Условия замеров могут отличаться; разница не доказывает улучшение.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
