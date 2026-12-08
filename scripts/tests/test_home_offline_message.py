@@ -12,6 +12,10 @@ class OfflineMessageTest(unittest.TestCase):
         self.assertRegex(traffic, r'LoadState\(message\s*=\s*"' + re.escape(expected) + '"\)')
         for path in ("scripts/check-navigation-emulator.py", "scripts/check-usability-emulator.py"):
             self.assertIn('"' + expected + '"', pathlib.Path(path).read_text(encoding="utf-8"))
+        shizuku = pathlib.Path("scripts/check-shizuku-emulator.py").read_text(encoding="utf-8")
+        self.assertEqual(2, shizuku.count('"' + expected + ' Настройка не изменена."'))
+        traffic_screen = pathlib.Path("app/src/main/java/com/doxaiz/netoptimizer/ui/traffic/TrafficScreen.kt").read_text(encoding="utf-8")
+        self.assertIn('+ " Настройка не изменена."', traffic_screen)
 
 
 if __name__ == "__main__":

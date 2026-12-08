@@ -117,8 +117,8 @@ try:
         raise RuntimeError("Cancel unexpectedly enabled Data Saver")
     tap("Оптимизировать сеть")
     tap("Начать")
-    scroll_to("Подключите мобильный интернет; без него замер недоступен. Настройка не изменена.")
-    verify("Подключите мобильный интернет; без него замер недоступен. Настройка не изменена.")
+    scroll_to("Мобильная сеть недоступна для замера. При VPN проверка не запускается. Настройка не изменена.")
+    verify("Мобильная сеть недоступна для замера. При VPN проверка не запускается. Настройка не изменена.")
     if system_data_saver() != "Restrict background status: disabled":
         raise RuntimeError("Offline optimization unexpectedly changed Data Saver")
     # An explicit opt-out works without network or battery-dependent probes.
