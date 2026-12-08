@@ -93,7 +93,7 @@ class TrafficMonitor(private val context: Context) {
             override fun onAvailable(network: Network) { guard.available(network) }
             override fun onLost(network: Network) { guard.lost(network) }
             override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
-                guard.capabilities(network, caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET))
+                guard.capabilities(network, CellularNetwork.isDirectCellular(caps))
             }
         }
         try {

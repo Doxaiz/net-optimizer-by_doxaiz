@@ -71,8 +71,7 @@ class PingTester(private val context: android.content.Context) {
                 override fun onAvailable(available: Network) { guard.available(available) }
                 override fun onLost(lost: Network) { guard.lost(lost) }
                 override fun onCapabilitiesChanged(current: Network, caps: NetworkCapabilities) {
-                    guard.capabilities(current, caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) &&
-                        caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET))
+                    guard.capabilities(current, CellularNetwork.isDirectCellular(caps))
                 }
             }
             try {

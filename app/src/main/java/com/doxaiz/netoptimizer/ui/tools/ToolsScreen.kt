@@ -438,7 +438,7 @@ fun ToolsScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foregroun
                             val uploadText = SpeedValueFormat.mbps(result.takeIf { it.status == SpeedStatus.COMPLETED }?.uploadMbps)
                             Text("Отдача: ${uploadText?.let { "$it Мбит/с" } ?: "нет данных"}", style = MaterialTheme.typography.bodyMedium, color = if (uploadText != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                             val message = when (result.status) {
-                                SpeedStatus.NO_CELLULAR -> "Нет активного мобильного интернета."
+                                SpeedStatus.NO_CELLULAR -> "Мобильная сеть недоступна для замера. При подключении через VPN тест не запускается."
                                 SpeedStatus.NETWORK_CHANGED -> "Мобильная сеть изменилась или пропала; результат сброшен."
                                 SpeedStatus.LOW_BATTERY -> "Тест остановлен: заряд ниже 20% или недоступен."
                                 SpeedStatus.COMPLETED -> if (displayStatus != SpeedDisplayStatus.COMPLETE) "Не все замеры удались: сервер недоступен, ответ неполный или истекло время." else "Скорость зависит от сервера, сигнала и загрузки сети."
@@ -914,7 +914,7 @@ private fun openNetworkSettings(context: android.content.Context): Boolean {
 
 private fun probeShortDescription(result: PingResult): String = when (result.status) {
     PingStatus.LOW_BATTERY -> "Пауза: заряд ниже 20% или неизвестен"
-    PingStatus.NO_CELLULAR -> "Нет мобильной сети"
+    PingStatus.NO_CELLULAR -> "Мобильная сеть недоступна для замера"
     PingStatus.NETWORK_CHANGED -> "Сеть изменилась"
     PingStatus.NETWORK_CHECK_UNAVAILABLE -> "Проверка сети недоступна"
     PingStatus.RESOLUTION_FAILED -> "Адрес не найден"
@@ -929,7 +929,7 @@ private fun probeShortDescription(result: PingResult): String = when (result.sta
 private fun PingDetails(result: PingResult) {
     when (result.status) {
         PingStatus.LOW_BATTERY -> Text("Заряд ниже 20% или данные батареи недоступны. Замер остановлен.", color = MaterialTheme.colorScheme.error)
-        PingStatus.NO_CELLULAR -> Text("Мобильное подключение не найдено. Проверьте сеть и повторите замер.", color = MaterialTheme.colorScheme.error)
+        PingStatus.NO_CELLULAR -> Text("Мобильная сеть недоступна для замера. При подключении через VPN тест не запускается.", color = MaterialTheme.colorScheme.error)
         PingStatus.NETWORK_CHANGED -> Text("Сеть изменилась во время замера. Повторите проверку.", color = MaterialTheme.colorScheme.error)
         PingStatus.NETWORK_CHECK_UNAVAILABLE -> Text("Не удалось отследить мобильную сеть. Повторите проверку.", color = MaterialTheme.colorScheme.error)
         PingStatus.RESOLUTION_FAILED -> Text("Не удалось определить IP-адрес цели через мобильную сеть. Проверьте адрес и повторите попытку.", color = MaterialTheme.colorScheme.error)

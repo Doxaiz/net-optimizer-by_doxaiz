@@ -13,7 +13,7 @@ internal object NetworkConditionReader {
             val manager = context.getSystemService(ConnectivityManager::class.java) ?: return null
             val network = manager.activeNetwork ?: return null
             val caps = manager.getNetworkCapabilities(network) ?: return null
-            if (!caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) return null
+            if (!CellularNetwork.isDirectCellular(caps)) return null
             val conditions = NetworkConditions(
                 validated = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
                 captivePortal = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL),

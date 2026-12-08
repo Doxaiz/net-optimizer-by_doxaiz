@@ -78,12 +78,12 @@ fun ConnectionGuide(hasDisplayableSignal: Boolean) {
                     else -> "Мобильная сеть выбрана."
                 }
                 Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                TextButton(onClick = { expanded = true }) { Text("Настроить и узнать больше") }
+                TextButton(onClick = { expanded = true }) { Text("Что делать?") }
             } else {
                 TextButton(onClick = { expanded = false }) { Text("Скрыть подробности") }
                 Text(if (current.mobileSelected) "Мобильная сеть выбрана Android" else "Мобильная сеть не найдена для замеров", style = MaterialTheme.typography.titleSmall,
                     color = if (current.mobileSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
-                Text(if (current.mobileSelected) "Это не подтверждает доступ в интернет. Запустите проверку связи." else "Включите мобильные данные и выберите мобильную сеть для интернета. VPN или другая активная сеть могут помешать замерам; настройки сами не изменяются.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(if (current.mobileSelected) "Доступ в интернет ещё не проверен." else "Выберите мобильные данные. При подключении через VPN замеры недоступны; приложение не меняет настройки.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (!current.mobileSelected) OutlinedButton(onClick = {
                     error = if (openSettings(context, Intent(Settings.ACTION_WIRELESS_SETTINGS), Intent(Settings.ACTION_SETTINGS))) null else "Не удалось открыть настройки. Откройте настройки сети вручную."
                 }) { Text("Открыть настройки сети") }
@@ -91,7 +91,7 @@ fun ConnectionGuide(hasDisplayableSignal: Boolean) {
                 when (SignalHelpPolicy.choose(current.fineLocation, current.locationEnabled, hasDisplayableSignal)) {
                     SignalHelp.PERMISSION_NEEDED -> {
                         Text("Для сведений о соте нужен доступ к точному местоположению", style = MaterialTheme.typography.titleSmall)
-                        Text("Откройте разрешения приложения и включите точное местоположение. Сетевые замеры можно выполнять без него.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Разрешите точное местоположение для данных о соте. Замеры работают и без него.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         OutlinedButton(onClick = {
                             val app = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
                             error = if (openSettings(context, app, Intent(Settings.ACTION_SETTINGS))) null else "Откройте разрешения приложения в настройках Android вручную."
@@ -100,14 +100,14 @@ fun ConnectionGuide(hasDisplayableSignal: Boolean) {
                     SignalHelp.AVAILABLE -> Text("Данные о сигнале получены. Android может обновлять их с задержкой.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     SignalHelp.LOCATION_OFF -> {
                         Text("Данные о сигнале пока недоступны", style = MaterialTheme.typography.titleSmall)
-                        Text("Местоположение телефона выключено. На некоторых устройствах оно необходимо для получения данных о соте; даже после включения Android может их не предоставить.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Включите местоположение: оно может понадобиться для данных о соте. Android не гарантирует их наличие.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         OutlinedButton(onClick = {
                             error = if (openSettings(context, Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS), Intent(Settings.ACTION_SETTINGS))) null else "Откройте настройки местоположения Android вручную."
                         }) { Text("Настройки местоположения") }
                     }
                     SignalHelp.WAITING -> {
                         Text("Данные о сигнале пока недоступны", style = MaterialTheme.typography.titleSmall)
-                        Text("Подождите обновления; проверьте, включено ли местоположение телефона. Данные могут быть недоступны из-за ограничений Android или модема.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Дождитесь обновления и проверьте местоположение. Android или модем могут не предоставлять данные.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         OutlinedButton(onClick = {
                             error = if (openSettings(context, Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS), Intent(Settings.ACTION_SETTINGS))) null else "Откройте настройки местоположения Android вручную."
                         }) { Text("Настройки местоположения") }

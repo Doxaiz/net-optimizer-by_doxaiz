@@ -28,6 +28,10 @@ class HomeCheckSummaryTest {
     }
 
     @Test fun statusExplainsLikelyCauseRatherThanInventingAnImprovement() {
+        val noCellular = homeCheckSummary(result(PingStatus.NO_CELLULAR))
+        assertEquals("Мобильная сеть недоступна", noCellular.headline)
+        assertTrue(noCellular.explanation.contains("VPN"))
+        assertFalse(noCellular.hasMeasurement)
         assertEquals("Сеть изменилась", homeCheckSummary(result(PingStatus.NETWORK_CHANGED)).headline)
         assertEquals("Проверка сети недоступна", homeCheckSummary(result(PingStatus.NETWORK_CHECK_UNAVAILABLE)).headline)
         assertEquals("Проверка приостановлена", homeCheckSummary(result(PingStatus.LOW_BATTERY)).headline)

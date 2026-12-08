@@ -11,7 +11,7 @@ internal data class HomeCheckSummary(
 )
 
 internal fun homeCheckSummary(result: PingResult): HomeCheckSummary = when (result.status) {
-    PingStatus.NO_CELLULAR -> HomeCheckSummary("Нет мобильной сети", "Включите мобильный интернет и повторите.", false)
+    PingStatus.NO_CELLULAR -> HomeCheckSummary("Мобильная сеть недоступна", "Выберите мобильный интернет. При подключении через VPN проверка недоступна.", false)
     PingStatus.NETWORK_CHANGED -> HomeCheckSummary("Сеть изменилась", "Повторите проверку на мобильной сети.", false)
     PingStatus.NETWORK_CHECK_UNAVAILABLE -> HomeCheckSummary("Проверка сети недоступна", "Не удалось отследить мобильное подключение. Попробуйте ещё раз.", false)
     PingStatus.LOW_BATTERY -> HomeCheckSummary("Проверка приостановлена", "Нужен заряд не ниже 20% и доступные данные батареи.", false)

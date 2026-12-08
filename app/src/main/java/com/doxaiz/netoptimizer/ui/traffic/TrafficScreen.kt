@@ -96,6 +96,21 @@ private const val TRAFFIC_HISTORY_CARD_INDEX = 3
 private class StopHalted(message: String) : Exception(message)
 
 @Composable
+internal fun TrafficHistorySearch(query: String, resultCount: Int, onQueryChange: (String) -> Unit) {
+    OutlinedTextField(
+        value = query,
+        onValueChange = onQueryChange,
+        label = { Text("Найти приложение") },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth()
+    )
+    if (query.isNotBlank()) {
+        Text("Совпадений в истории: $resultCount", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        TextButton(onClick = { onQueryChange("") }) { Text("Очистить поиск") }
+    }
+}
+
+@Composable
 fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRequested: Boolean = false, onRequestConsumed: () -> Unit = {}) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     val details = expert || expanded
@@ -200,6 +215,7 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
     var refresh by remember { mutableIntStateOf(0) }
     var period by rememberSaveable { mutableStateOf(TrafficPeriod.TODAY) }
     var trafficSort by rememberSaveable { mutableStateOf(TrafficSort.TOTAL) }
+    var historyQuery by rememberSaveable { mutableStateOf("") }
     var protectedApps by remember { mutableStateOf(monitor.protectedByUser()) }
     var filter by remember { mutableStateOf("all") }
     var notice by remember { mutableStateOf<String?>(null) }
@@ -289,7 +305,9 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
     }
     fun isProtected(app: AppTraffic) = app.systemProtected || app.packageNames.any { it in protectedApps }
     val ranked = remember(summary?.apps, trafficSort) { TrafficRanking.sort(summary?.apps.orEmpty(), trafficSort) }
-    val shown = remember(ranked, filter, protectedApps) { ranked.filter { filter == "all" || isProtected(it) } }
+    val searchResults = remember(ranked, historyQuery) { TrafficRanking.search(ranked, historyQuery) }
+    val shown = remember(searchResults, filter, protectedApps) { searchResults.filter { filter == "all" || isProtected(it) } }
+    val hiddenSelections = remember(selectedApps, shown) { TrafficRanking.hiddenSelectionCount(selectedApps.keys, shown) }
 
     fun stopSelected() {
         if (stopping) return
@@ -837,7 +855,7 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
                             Text("Пики приёма и отдачи могут приходиться на разные интервалы; это не мгновенная скорость. Если есть всплеск, попробуйте приостановить соответствующие загрузки или резервное копирование и повторить замер. Расход всех мобильных интерфейсов, не скорость тарифа или отдельного приложения. Разница замеров не доказывает причину; раздача может учитываться по-разному.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         is MobileLoadResult.Failure -> Text(when (result.reason) {
-                            MobileLoadFailure.NO_MOBILE -> "Для замера подключите мобильный интернет."
+                            MobileLoadFailure.NO_MOBILE -> "Выберите мобильный интернет. При подключении через VPN замер недоступен."
                             MobileLoadFailure.COUNTERS_UNAVAILABLE -> "Android не предоставил мобильные счётчики."
                             MobileLoadFailure.NETWORK_CHANGED -> "Сеть изменилась или её нельзя проверить. Повторите замер."
                             MobileLoadFailure.INVALID_SAMPLE -> "Замер прерван или счётчики сброшены. Повторите."
@@ -856,11 +874,13 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
                     OutlinedButton(onClick = {
                         trafficSort = TrafficSort.RECEIVED
                         filter = "all"
+                        historyQuery = ""
                         scope.launch { trafficListState.scrollToItem(TRAFFIC_HISTORY_CARD_INDEX) }
                     }, enabled = !loadMeasuring, modifier = Modifier.fillMaxWidth()) { Text("История скачивания ↓") }
                     OutlinedButton(onClick = {
                         trafficSort = TrafficSort.SENT
                         filter = "all"
+                        historyQuery = ""
                         scope.launch { trafficListState.scrollToItem(TRAFFIC_HISTORY_CARD_INDEX) }
                     }, enabled = !loadMeasuring, modifier = Modifier.fillMaxWidth()) { Text("История отдачи ↑") }
             }
@@ -896,6 +916,9 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
                             }
                             Text("Скачивание и отдача — история за период, а не активность сейчас. Условно фон — расход, не отнесённый Android к foreground, не точный фон; данные могут запаздывать.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
+                        if (apps.isNotEmpty() || historyQuery.isNotBlank()) {
+                            TrafficHistorySearch(historyQuery, searchResults.size) { historyQuery = it }
+                        }
                     }
                     when {
                         loading -> Text("Получаем статистику…", style = MaterialTheme.typography.bodySmall)
@@ -919,7 +942,10 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
             Text("Белый список защищает от остановки в этом приложении. Блокировка сети пока недоступна. Системные компоненты и общие UID защищены автоматически.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(6.dp))
             Text("Выберите ненужные приложения ниже: ${selectedApps.size}/${StopPolicy.MAX_TARGETS}", style = MaterialTheme.typography.bodyMedium)
-            Text("Выбор не означает, что они сейчас нагружают сеть. При обновлении истории или смене периода выбор сбрасывается. Команда останавливает приложения целиком и может затронуть уведомления и другие соединения.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Это история, не текущая нагрузка. Выбор сбрасывается при обновлении или смене периода. Остановка действует на всё приложение и может затронуть уведомления.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (hiddenSelections > 0) {
+                Text("Скрыто фильтром: $hiddenSelections. Перед остановкой проверьте полный список в подтверждении.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             Button(onClick = { pendingBatch = true }, enabled = selectedApps.isNotEmpty() && !stopping && !loading, modifier = Modifier.fillMaxWidth()) { Text("Остановить выбранные через Shizuku") }
             if (stopping) TextButton(onClick = { stopJob?.cancel() }) { Text("Отменить оставшиеся команды") }
             if (selectedApps.isNotEmpty() && !stopping) TextButton(onClick = { selectedApps = emptyMap() }) { Text("Очистить выбор") }
@@ -932,14 +958,17 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
                 Text("${result.target.label}: $text", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             notice?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
-            if (!loading && summary?.status == TrafficSummaryStatus.READY && shown.isEmpty() && filter == "white") {
-                Text("Защищённых записей с расходом за выбранный период нет.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (!loading && summary?.status == TrafficSummaryStatus.READY && shown.isEmpty() && filter == "white" && (historyQuery.isBlank() || searchResults.isNotEmpty())) {
+                Text(if (historyQuery.isNotBlank()) "Среди защищённых записей ничего не найдено." else "Защищённых записей за этот период нет.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         if (!details && notice != null) item {
             Text(notice!!, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
         }
-        items(if (details) shown else ranked, key = { it.uid }) { app ->
+        if (!loading && summary?.status == TrafficSummaryStatus.READY && summary?.apps?.isNotEmpty() == true && historyQuery.isNotBlank() && searchResults.isEmpty()) item {
+            Text("По запросу ничего не найдено.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        items(if (details) shown else searchResults, key = { it.uid }) { app ->
             if (!details) {
                 Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
                     Column(Modifier.padding(12.dp)) {

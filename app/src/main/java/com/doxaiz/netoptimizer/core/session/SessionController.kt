@@ -118,7 +118,7 @@ class SessionController(
             override fun onAvailable(available: Network) { guard.available(available); changed() }
             override fun onLost(lost: Network) { guard.lost(lost); changed() }
             override fun onCapabilitiesChanged(current: Network, caps: NetworkCapabilities) {
-                guard.capabilities(current, caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET))
+                guard.capabilities(current, CellularNetwork.isDirectCellular(caps))
                 changed()
             }
         }

@@ -47,8 +47,7 @@ class SpeedTester(private val context: Context) {
                     }
                     override fun onCapabilitiesChanged(current: Network, caps: NetworkCapabilities) {
                         if (current == network &&
-                            (!caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) ||
-                             !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET))) changed.set(true)
+                            !CellularNetwork.isDirectCellular(caps)) changed.set(true)
                     }
                 }
                 var registered = false

@@ -68,7 +68,7 @@ internal class LoadOptimizationController(private val context: Context, private 
             override fun onAvailable(available: Network) { currentGuard.available(available); invalidateIfChanged() }
             override fun onLost(lost: Network) { currentGuard.lost(lost); invalidateIfChanged() }
             override fun onCapabilitiesChanged(current: Network, caps: NetworkCapabilities) {
-                currentGuard.capabilities(current, caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET))
+                currentGuard.capabilities(current, CellularNetwork.isDirectCellular(caps))
                 invalidateIfChanged()
             }
         }

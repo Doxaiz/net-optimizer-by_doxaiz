@@ -7,7 +7,13 @@ data class LoadedLatency(
     val idleSuccesses: Int,
     val loadedSuccesses: Int
 ) {
-    val differenceMs: Int? get() = if (idleMedianMs != null && loadedMedianMs != null) loadedMedianMs - idleMedianMs else null
+    val differenceMs: Int?
+        get() {
+            val idle = idleMedianMs?.takeIf { it >= 0 } ?: return null
+            val loaded = loadedMedianMs?.takeIf { it >= 0 } ?: return null
+            if (idleSuccesses < LoadedLatencySummary.MIN_SUCCESS || loadedSuccesses < LoadedLatencySummary.MIN_SUCCESS) return null
+            return loaded - idle
+        }
 }
 
 internal object LoadedLatencySummary {
@@ -16,7 +22,7 @@ internal object LoadedLatencySummary {
     /** Both endpoints of the connection attempt must fall inside an active transfer,
      * and bytes must actually have arrived during the attempt. */
     fun overlappingSample(startActive: Boolean, endActive: Boolean, bytesBefore: Long, bytesAfter: Long, ms: Int): Int? =
-        ms.takeIf { startActive && endActive && bytesAfter > bytesBefore && it >= 0 }
+        ms.takeIf { startActive && endActive && bytesBefore >= 0 && bytesAfter > bytesBefore && it >= 0 }
 
     fun from(idle: List<Int>, loaded: List<Int>): LoadedLatency {
         val idleSuccess = idle.filter { it >= 0 }

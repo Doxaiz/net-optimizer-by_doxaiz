@@ -30,6 +30,10 @@ class TrafficRateTest {
         assertNull(TrafficRate.between(first, MobileCounters(1, 1_000, 200, 300)))
         assertNull(TrafficRate.between(first, MobileCounters(1, 999, 200, 300)))
         assertNull(TrafficRate.between(first, MobileCounters(1, 11_001, 200, 300)))
+        assertNull(TrafficRate.between(first.copy(elapsedMs = -1), MobileCounters(1, 1_000, 200, 300)))
+        assertNull(TrafficRate.between(first, MobileCounters(1, -1, 200, 300)))
+        assertNull(TrafficRate.between(first.copy(elapsedMs = Long.MIN_VALUE), MobileCounters(1, Long.MAX_VALUE, 200, 300)))
+        assertNotNull(TrafficRate.between(first, MobileCounters(1, 11_000, 200, 300)))
     }
 
     @Test fun aggregatesStateAndMeteredBucketsWithoutInventingBackgroundTraffic() {

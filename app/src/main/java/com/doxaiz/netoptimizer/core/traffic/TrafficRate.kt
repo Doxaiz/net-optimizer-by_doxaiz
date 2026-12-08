@@ -7,6 +7,7 @@ data class MobileRate(val rxBytesPerSecond: Double, val txBytesPerSecond: Double
 object TrafficRate {
     fun between(previous: MobileCounters?, current: MobileCounters): MobileRate? {
         if (previous == null || previous.networkId != current.networkId ||
+            previous.elapsedMs < 0 || current.elapsedMs < 0 ||
             previous.rx < 0 || previous.tx < 0 || current.rx < previous.rx || current.tx < previous.tx) return null
         val millis = current.elapsedMs - previous.elapsedMs
         // Do not treat a resume after a long pause as an instantaneous reading.

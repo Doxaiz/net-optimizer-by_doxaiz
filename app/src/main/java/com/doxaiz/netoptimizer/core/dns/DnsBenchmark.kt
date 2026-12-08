@@ -46,8 +46,7 @@ class DnsBenchmark(private val context: android.content.Context) {
             override fun onAvailable(available: Network) { if (available != network) changed.set(true) }
             override fun onLost(lost: Network) { if (lost == network) changed.set(true) }
             override fun onCapabilitiesChanged(current: Network, caps: NetworkCapabilities) {
-                if (current == network && (!caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) ||
-                        !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET))) changed.set(true)
+                if (current == network && !CellularNetwork.isDirectCellular(caps)) changed.set(true)
             }
         }
         try {
