@@ -128,7 +128,7 @@ fun HomeScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foreground
         attemptsDone = 0; attemptsTotal = 6
         val network = CellularNetwork.active(context)
         if (network == null) {
-            errorText = "Включите мобильный интернет и повторите проверку."
+            errorText = "Мобильная сеть недоступна для замера. При VPN проверка не запускается."
             checkPhase = CheckPhase.ERROR
             return
         }

@@ -49,7 +49,7 @@ internal class LoadOptimizationController(private val context: Context, private 
         clear()
         val initial = CellularNetwork.active(context)
         if (initial == null || manager == null) {
-            state = LoadState(message = "Подключите мобильный интернет; без него замер недоступен.")
+            state = LoadState(message = "Мобильная сеть недоступна для замера. При VPN проверка не запускается.")
             return
         }
         if (!CellularNetwork.batteryOk(context)) {
