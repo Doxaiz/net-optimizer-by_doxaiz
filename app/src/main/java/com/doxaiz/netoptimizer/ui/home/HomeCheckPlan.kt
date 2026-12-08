@@ -1,0 +1,40 @@
+package com.doxaiz.netoptimizer.ui.home
+
+import com.doxaiz.netoptimizer.core.dns.DnsServer
+import com.doxaiz.netoptimizer.core.net.PingResult
+import com.doxaiz.netoptimizer.core.net.PingResultValidity
+import com.doxaiz.netoptimizer.core.net.validity
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+
+internal sealed interface HomeCheckOutcome {
+    data object NetworkChanged : HomeCheckOutcome
+    data class Completed(val ping: PingResult, val dns: DnsServer?) : HomeCheckOutcome
+}
+
+/** A single sticky network guard must span both the TCP and optional DNS phases. */
+internal object HomeCheckPlan {
+    suspend fun run(
+        sameNetwork: () -> Boolean,
+        includeDns: Boolean,
+        ping: suspend () -> PingResult,
+        dns: suspend () -> DnsServer?,
+        onDnsStart: () -> Unit = {}
+    ): HomeCheckOutcome {
+        currentCoroutineContext().ensureActive()
+        if (!sameNetwork()) return HomeCheckOutcome.NetworkChanged
+        val result = ping()
+        currentCoroutineContext().ensureActive()
+        if (!sameNetwork()) return HomeCheckOutcome.NetworkChanged
+        val best = if (includeDns && result.validity() == PingResultValidity.MEASURED) {
+            onDnsStart()
+            currentCoroutineContext().ensureActive()
+            if (!sameNetwork()) return HomeCheckOutcome.NetworkChanged
+            val answer = dns()
+            currentCoroutineContext().ensureActive()
+            if (!sameNetwork()) return HomeCheckOutcome.NetworkChanged
+            answer
+        } else null
+        return HomeCheckOutcome.Completed(result, best)
+    }
+}

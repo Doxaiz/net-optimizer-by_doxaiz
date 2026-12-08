@@ -24,6 +24,9 @@ import com.doxaiz.netoptimizer.core.dns.DnsServer
 import com.doxaiz.netoptimizer.core.net.CellularNetwork
 import android.os.SystemClock
 import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.ConnectivityManager
+import com.doxaiz.netoptimizer.core.session.SessionNetworkGuard
 import com.doxaiz.netoptimizer.core.net.PingResult
 import com.doxaiz.netoptimizer.core.net.PingResultValidity
 import com.doxaiz.netoptimizer.core.net.validity
@@ -131,30 +134,61 @@ fun HomeScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foreground
         checkPhase = CheckPhase.CONNECTING
         val includeDns = details
         boostJob = scope.launch {
+            val manager = try { context.getSystemService(ConnectivityManager::class.java) } catch (_: Exception) { null }
+            val guard = SessionNetworkGuard(network)
+            val callback = object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(available: Network) { guard.available(available) }
+                override fun onLost(lost: Network) { guard.lost(lost) }
+                override fun onCapabilitiesChanged(current: Network, caps: NetworkCapabilities) {
+                    guard.capabilities(current, CellularNetwork.isDirectCellular(caps))
+                }
+            }
+            var registered = false
             try {
+                if (manager == null) {
+                    errorText = "Не удалось отследить сеть. Попробуйте ещё раз."
+                    checkPhase = CheckPhase.ERROR
+                    return@launch
+                }
+                try {
+                    manager.registerDefaultNetworkCallback(callback)
+                    registered = true
+                } catch (_: Exception) {
+                    errorText = "Не удалось отследить сеть. Попробуйте ещё раз."
+                    checkPhase = CheckPhase.ERROR
+                    return@launch
+                }
                 val target = PingTarget("Яндекс", "yandex.ru", 443, "")
-                val result = PingTester(context).test(target) { completed, total ->
-                    withContext(Dispatchers.Main) {
-                        attemptsDone = completed
-                        attemptsTotal = total
-                        checkPhase = CheckPhase.TCP
+                val outcome = HomeCheckPlan.run(
+                    sameNetwork = { guard.valid(CellularNetwork.active(context)) },
+                    includeDns = includeDns,
+                    ping = {
+                        PingTester(context).test(target) { completed, total ->
+                            withContext(Dispatchers.Main) {
+                                attemptsDone = completed
+                                attemptsTotal = total
+                                checkPhase = CheckPhase.TCP
+                            }
+                        }
+                    },
+                    dns = { DnsBenchmark(context).benchmarkAll().firstOrNull { it.ms >= 0 } },
+                    onDnsStart = { checkPhase = CheckPhase.DNS }
+                )
+                when (if (guard.valid(CellularNetwork.active(context))) outcome else HomeCheckOutcome.NetworkChanged) {
+                    HomeCheckOutcome.NetworkChanged -> {
+                        errorText = "Сеть изменилась. Повторите проверку."
+                        checkPhase = CheckPhase.ERROR
+                    }
+                    is HomeCheckOutcome.Completed -> {
+                        measuredNetwork = network
+                        checkResult = outcome.ping
+                        ping = outcome.ping.avgMs.takeIf { outcome.ping.validity() == PingResultValidity.MEASURED }
+                        jitter = outcome.ping.jitterMs.takeIf { ping != null && it >= 0 }
+                        dns = outcome.dns
+                        checkCompletedAt = SystemClock.elapsedRealtime()
+                        checkPhase = CheckPhase.DONE
                     }
                 }
-                val best = if (includeDns && result.validity() == PingResultValidity.MEASURED) {
-                    checkPhase = CheckPhase.DNS
-                    DnsBenchmark(context).benchmarkAll().firstOrNull { it.ms >= 0 }
-                } else null
-                if (CellularNetwork.active(context) != network) {
-                    checkResult = result.copy(status = com.doxaiz.netoptimizer.core.net.PingStatus.NETWORK_CHANGED, avgMs = -1, jitterMs = -1, lossPercent = -1, ok = false, medianMs = null, maximumMs = null)
-                } else {
-                    measuredNetwork = network
-                    checkResult = result
-                    ping = result.avgMs.takeIf { result.validity() == PingResultValidity.MEASURED }
-                    jitter = result.jitterMs.takeIf { ping != null && it >= 0 }
-                    dns = best
-                }
-                checkCompletedAt = SystemClock.elapsedRealtime()
-                checkPhase = CheckPhase.DONE
             } catch (e: CancellationException) {
                 ping = null; jitter = null; dns = null; checkResult = null; checkCompletedAt = null; measuredNetwork = null
                 checkPhase = CheckPhase.CANCELLED
@@ -163,7 +197,10 @@ fun HomeScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foreground
                 ping = null; jitter = null; dns = null; checkResult = null; checkCompletedAt = null; measuredNetwork = null
                 errorText = "Не удалось выполнить замер. Попробуйте ещё раз."
                 checkPhase = CheckPhase.ERROR
-            } finally { boostJob = null }
+            } finally {
+                if (registered) try { manager?.unregisterNetworkCallback(callback) } catch (_: Exception) { }
+                boostJob = null
+            }
         }
     }
 
