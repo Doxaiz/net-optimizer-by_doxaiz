@@ -1,4 +1,4 @@
-package com.doxaiz.netoptimizer.ui.tools
+package com.doxaiz.netoptimizer.ui.components
 
 /** Times are monotonic and local to this app process; they are not wall-clock dates. */
 internal object MeasurementAge {

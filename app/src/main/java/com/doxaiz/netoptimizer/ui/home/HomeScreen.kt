@@ -35,6 +35,7 @@ import com.doxaiz.netoptimizer.ui.theme.AccentGreen
 import com.doxaiz.netoptimizer.ui.theme.AccentRed
 import com.doxaiz.netoptimizer.ui.theme.AccentViolet
 import com.doxaiz.netoptimizer.ui.components.DoxaizCard
+import com.doxaiz.netoptimizer.ui.components.MeasurementAge
 import com.doxaiz.netoptimizer.ui.components.HeroPanel
 import com.doxaiz.netoptimizer.ui.components.MetricTile
 import com.doxaiz.netoptimizer.ui.components.SectionHeader
@@ -71,6 +72,7 @@ fun HomeScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foreground
     var attemptsDone by remember { mutableIntStateOf(0) }
     var attemptsTotal by remember { mutableIntStateOf(6) }
     var checkResult by remember { mutableStateOf<PingResult?>(null) }
+    var checkCompletedAt by remember { mutableStateOf<Long?>(null) }
     var measuredNetwork by remember { mutableStateOf<Network?>(null) }
     var errorText by remember { mutableStateOf("") }
     val busy = checkPhase == CheckPhase.CONNECTING || checkPhase == CheckPhase.TCP || checkPhase == CheckPhase.DNS
@@ -81,7 +83,7 @@ fun HomeScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foreground
             if (event == Lifecycle.Event.ON_STOP) {
                 boostJob?.cancel()
                 if (checkPhase == CheckPhase.DONE) {
-                    ping = null; jitter = null; dns = null; checkResult = null; measuredNetwork = null
+                    ping = null; jitter = null; dns = null; checkResult = null; checkCompletedAt = null; measuredNetwork = null
                     errorText = "Результат сброшен после сворачивания. Повторите проверку."
                     checkPhase = CheckPhase.ERROR
                 }
@@ -98,7 +100,7 @@ fun HomeScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foreground
         if (foregroundSinceMs != null && checkedNetwork != null && checkPhase == CheckPhase.DONE) {
             while (isActive) {
                 if (CellularNetwork.active(context) != checkedNetwork) {
-                    ping = null; jitter = null; dns = null; checkResult = null; measuredNetwork = null
+                    ping = null; jitter = null; dns = null; checkResult = null; checkCompletedAt = null; measuredNetwork = null
                     errorText = "Сеть изменилась. Повторите проверку."
                     checkPhase = CheckPhase.ERROR
                     break
@@ -118,7 +120,7 @@ fun HomeScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foreground
 
     fun measure() {
         if (busy) return
-        ping = null; jitter = null; dns = null; checkResult = null; measuredNetwork = null; errorText = ""
+        ping = null; jitter = null; dns = null; checkResult = null; checkCompletedAt = null; measuredNetwork = null; errorText = ""
         attemptsDone = 0; attemptsTotal = 6
         val network = CellularNetwork.active(context)
         if (network == null) {
@@ -151,13 +153,14 @@ fun HomeScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foreground
                     jitter = result.jitterMs.takeIf { ping != null && it >= 0 }
                     dns = best
                 }
+                checkCompletedAt = SystemClock.elapsedRealtime()
                 checkPhase = CheckPhase.DONE
             } catch (e: CancellationException) {
-                ping = null; jitter = null; dns = null; checkResult = null; measuredNetwork = null
+                ping = null; jitter = null; dns = null; checkResult = null; checkCompletedAt = null; measuredNetwork = null
                 checkPhase = CheckPhase.CANCELLED
                 throw e
             } catch (_: Exception) {
-                ping = null; jitter = null; dns = null; checkResult = null; measuredNetwork = null
+                ping = null; jitter = null; dns = null; checkResult = null; checkCompletedAt = null; measuredNetwork = null
                 errorText = "Не удалось выполнить замер. Попробуйте ещё раз."
                 checkPhase = CheckPhase.ERROR
             } finally { boostJob = null }
@@ -224,6 +227,8 @@ fun HomeScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foreground
                                     else -> AccentGreen
                                 })
                             Text(summary.explanation, style = MaterialTheme.typography.bodySmall)
+                            Text(MeasurementAge.label(checkCompletedAt, maxOf(nowMs, SystemClock.elapsedRealtime())),
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             if (details) Text(dns?.let { "DNS: ${it.name} · ${it.ms} мс, не подключён." } ?: "DNS: результата нет.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }

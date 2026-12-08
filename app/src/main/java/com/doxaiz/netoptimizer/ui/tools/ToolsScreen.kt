@@ -82,6 +82,7 @@ import com.doxaiz.netoptimizer.ui.theme.AccentCyan
 import com.doxaiz.netoptimizer.ui.theme.AccentGreen
 import com.doxaiz.netoptimizer.ui.theme.AccentRed
 import com.doxaiz.netoptimizer.ui.components.DoxaizCard
+import com.doxaiz.netoptimizer.ui.components.MeasurementAge
 import com.doxaiz.netoptimizer.ui.components.StatusPill
 import com.doxaiz.netoptimizer.ui.components.PillTone
 import kotlinx.coroutines.launch

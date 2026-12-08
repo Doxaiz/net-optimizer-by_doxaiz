@@ -1,4 +1,4 @@
-package com.doxaiz.netoptimizer.ui.tools
+package com.doxaiz.netoptimizer.ui.components
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
