@@ -19,13 +19,27 @@ internal object NativeMeasurements {
     fun tcp(samples: List<Int>): TcpProbeSummary? {
         if (!available || samples.size > MAX_SAMPLES) return null
         val result = try { tcpNative(samples.toIntArray()) } catch (_: LinkageError) { return null }
-        if (result == null || result.size != 5 || result[0] != samples.size || result[1] !in 0..samples.size) return null
+        return result?.let { checkedTcp(samples, it) }
+    }
+
+    /** Structural checks do not prove exact arithmetic; differential tests check that separately. */
+    internal fun checkedTcp(samples: List<Int>, result: IntArray): TcpProbeSummary? {
+        if (result.size != 5 || result[0] != samples.size || result[1] !in 0..samples.size) return null
+        val valid = samples.filter { it >= 0 }
         val successes = result[1]
-        if (successes != samples.count { it >= 0 }) return null
-        val expectedFailures = if (samples.isEmpty()) -1 else (samples.size - successes) * 100 / samples.size
-        if (result[4] != expectedFailures ||
-            (if (successes == 0) result[2] != -1 else result[2] < 0) ||
-            (if (successes < 2) result[3] != -1 else result[3] < 0)) return null
+        if (successes != valid.size) return null
+        val expectedFailures = if (samples.isEmpty()) -1 else ((samples.size - successes).toLong() * 100 / samples.size).toInt()
+        if (result[4] != expectedFailures) return null
+        if (successes == 0) {
+            if (result[2] != -1 || result[3] != -1) return null
+        } else {
+            val minimum = valid.min()
+            val maximum = valid.max()
+            if (result[2] !in minimum..maximum) return null
+            if (successes == 1) {
+                if (result[3] != -1) return null
+            } else if (result[3] !in 0..(maximum - minimum)) return null
+        }
         return TcpProbeSummary(result[0], successes, result[2], result[3], result[4])
     }
 

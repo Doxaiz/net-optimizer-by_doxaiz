@@ -119,6 +119,9 @@ fun ToolsScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foregroun
     var benchJob by remember { mutableStateOf<Job?>(null) }
     var dnsError by remember { mutableStateOf(false) }
     var dnsTried by remember { mutableStateOf(false) }
+    var dnsCompletedAt by remember { mutableStateOf<Long?>(null) }
+    var pingCompletedAt by remember { mutableStateOf<Long?>(null) }
+    var customCompletedAt by remember { mutableStateOf<Long?>(null) }
     var pingResults by remember { mutableStateOf<Map<String, PingResult>>(emptyMap()) }
     var pingTesting by remember { mutableStateOf(false) }
     var pingError by remember { mutableStateOf(false) }
@@ -375,6 +378,7 @@ fun ToolsScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foregroun
                             }
                         }
                         if (selectedDns != null) Text("★ Наименьшая медиана в этом замере; DNS не подключён автоматически.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (dnsCompletedAt != null) MeasurementAgeLabel(dnsCompletedAt, nowMs)
                         if (dnsError) Text("Не удалось выполнить замер DNS.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                         if (dnsTried && !benching && dnsList.all { it.ms < 0 } && selectedDns == null) {
                             Text("Нет результатов или замер отменён. Возможные причины: нет мобильной сети, заряд ниже 20%, UDP/53 заблокирован, сервер недоступен или ответ некорректен.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -385,11 +389,13 @@ fun ToolsScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foregroun
                                 benching = true
                                 dnsError = false
                                 dnsTried = true
+                                dnsCompletedAt = null
                                 dnsList = DnsCatalog.servers
                                 selectedDns = null
                                 benchJob = scope.launch {
                                     try {
                                         dnsList = bench.benchmarkAll()
+                                        dnsCompletedAt = SystemClock.elapsedRealtime()
                                         selectedDns = dnsList.firstOrNull { it.ms >= 0 }
                                     } catch (e: CancellationException) {
                                         throw e
@@ -515,13 +521,13 @@ fun ToolsScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foregroun
                         Text("Своя цель", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text("Укажите IP-адрес или домен и открытый TCP-порт. Адрес без https:// и пути.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         OutlinedTextField(
-                            value = customHost, onValueChange = { customHost = it.take(253); customResult = null; customError = null },
+                            value = customHost, onValueChange = { customHost = it.take(253); customResult = null; customCompletedAt = null; customError = null },
                             label = { Text("IP или домен") }, singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                             isError = customError != null, enabled = !customTesting, modifier = Modifier.fillMaxWidth()
                         )
                         OutlinedTextField(
-                            value = customPort, onValueChange = { customPort = it.take(5); customResult = null; customError = null },
+                            value = customPort, onValueChange = { customPort = it.take(5); customResult = null; customCompletedAt = null; customError = null },
                             label = { Text("TCP-порт") }, singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             isError = customError != null, enabled = !customTesting, modifier = Modifier.fillMaxWidth()
@@ -529,6 +535,7 @@ fun ToolsScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foregroun
                         if (customError != null) Text(customError!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                         Button(onClick = {
                             val target = CustomTarget.parse(customHost, customPort)
+                            customCompletedAt = null
                             if (target == null) {
                                 customResult = null
                                 customError = "Проверьте IP или домен и порт от 1 до 65535."
@@ -537,7 +544,10 @@ fun ToolsScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foregroun
                                 customResult = null
                                 customTesting = true
                                 customJob = scope.launch {
-                                    try { customResult = pingTester.test(target) }
+                                    try {
+                                        customResult = pingTester.test(target)
+                                        customCompletedAt = SystemClock.elapsedRealtime()
+                                    }
                                     catch (e: CancellationException) { throw e }
                                     catch (_: Exception) { customError = "Не удалось выполнить проверку. Попробуйте ещё раз." }
                                     finally { customTesting = false }
@@ -546,7 +556,10 @@ fun ToolsScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foregroun
                         }, enabled = !customTesting && !pingTesting, modifier = Modifier.fillMaxWidth()) {
                             Text(if (customTesting) "⏳ Проверяю…" else "▶ Проверить свою цель")
                         }
-                        customResult?.let { PingDetails(it) }
+                        customResult?.let {
+                            PingDetails(it)
+                            MeasurementAgeLabel(customCompletedAt, nowMs)
+                        }
                     }
                 }
             }
@@ -577,6 +590,7 @@ fun ToolsScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foregroun
                                 }
                             }
                         }
+                        if (pingResults.isNotEmpty()) MeasurementAgeLabel(pingCompletedAt, nowMs)
                         if (pingError) Text("Не удалось выполнить проверку. Попробуйте ещё раз.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                         Spacer(Modifier.height(8.dp))
                         Button(
@@ -584,8 +598,12 @@ fun ToolsScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foregroun
                                 pingTesting = true
                                 pingError = false
                                 pingResults = emptyMap()
+                                pingCompletedAt = null
                                 pingJob = scope.launch {
-                                    try { pingResults = pingTester.testAll(PingCatalog.targets) }
+                                    try {
+                                        pingResults = pingTester.testAll(PingCatalog.targets)
+                                        pingCompletedAt = SystemClock.elapsedRealtime()
+                                    }
                                     catch (e: CancellationException) { throw e }
                                     catch (_: Exception) { pingError = true }
                                     finally { pingTesting = false }
@@ -934,6 +952,12 @@ private fun probeShortDescription(result: PingResult): String = when (result.sta
             "$jitter$failed/${result.attemptsMade} неудач"
         }
     }
+}
+
+@Composable
+internal fun MeasurementAgeLabel(completedAtMs: Long?, nowMs: Long) {
+    Text(MeasurementAge.label(completedAtMs, maxOf(nowMs, SystemClock.elapsedRealtime())),
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable

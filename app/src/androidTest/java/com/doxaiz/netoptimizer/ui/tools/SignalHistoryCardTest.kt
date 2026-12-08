@@ -29,6 +29,11 @@ class SignalHistoryCardTest {
         compose.onNodeWithText("Ожидаем первый опрос.").assertIsDisplayed()
     }
 
+    @Test fun unknownMeasurementAgeIsVisibleToTheUser() {
+        compose.setContent { MeasurementAgeLabel(null, 0) }
+        compose.onNodeWithText("Время проверки неизвестно. Условия сети могли измениться.").assertIsDisplayed()
+    }
+
     @Test fun missingLatestPollDoesNotPresentOldValueAsCurrent() {
         compose.setContent {
             SignalHistoryCard(listOf(SignalObservation(1_000, -95, "4G"), SignalObservation(4_000, null, "5G")), 4_000)
