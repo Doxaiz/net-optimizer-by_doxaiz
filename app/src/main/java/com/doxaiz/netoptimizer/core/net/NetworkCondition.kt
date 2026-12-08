@@ -74,7 +74,7 @@ internal object NetworkConditionPolicy {
         }
         val headline = when (level) {
             NetworkConditionLevel.UNUSABLE -> "Сеть сейчас непригодна для достоверного замера."
-            NetworkConditionLevel.CAUTION -> "Замер возможен, но условия сети нестабильны."
+            NetworkConditionLevel.CAUTION -> "Есть особенности сети. Проверьте детали."
             NetworkConditionLevel.GOOD -> "Android не сообщает об ограничениях сети."
         }
         return NetworkConditionVerdict(level, headline, details)

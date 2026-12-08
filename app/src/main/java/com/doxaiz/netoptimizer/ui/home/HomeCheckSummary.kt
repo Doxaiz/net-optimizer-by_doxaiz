@@ -2,6 +2,8 @@ package com.doxaiz.netoptimizer.ui.home
 
 import com.doxaiz.netoptimizer.core.net.PingResult
 import com.doxaiz.netoptimizer.core.net.PingStatus
+import com.doxaiz.netoptimizer.core.net.PingResultValidity
+import com.doxaiz.netoptimizer.core.net.validity
 
 /** Wording for a real TCP test. A successful TCP handshake is not proof of full internet access. */
 internal data class HomeCheckSummary(
@@ -16,13 +18,11 @@ internal fun homeCheckSummary(result: PingResult): HomeCheckSummary = when (resu
     PingStatus.NETWORK_CHECK_UNAVAILABLE -> HomeCheckSummary("Проверка сети недоступна", "Не удалось отследить мобильное подключение. Попробуйте ещё раз.", false)
     PingStatus.LOW_BATTERY -> HomeCheckSummary("Проверка приостановлена", "Нужен заряд не ниже 20% и доступные данные батареи.", false)
     PingStatus.RESOLUTION_FAILED -> HomeCheckSummary("Сайт не найден", "Не удалось определить адрес Яндекса. Проверьте подключение.", false)
-    PingStatus.COMPLETED -> when {
-        result.attemptsMade <= 0 || result.successfulAttempts !in 0..result.attemptsMade ||
-            (result.successfulAttempts > 0 && result.avgMs < 0) ||
-            (result.successfulAttempts == 0 && result.avgMs >= 0) ->
+    PingStatus.COMPLETED -> when (result.validity()) {
+        PingResultValidity.INVALID ->
             HomeCheckSummary("Нет данных", "Результат проверки недостоверен. Повторите замер.", false)
-        result.successfulAttempts == 0 ->
+        PingResultValidity.NO_RESPONSE ->
             HomeCheckSummary("Нет ответа", "Сайт не ответил на TCP-подключения. Попробуйте ещё раз.", false)
-        else -> HomeCheckSummary("${result.avgMs} мс", "До сайта Яндекса на момент замера · ответов ${result.successfulAttempts}/${result.attemptsMade}. В играх может отличаться.", true)
+        PingResultValidity.MEASURED -> HomeCheckSummary("${result.avgMs} мс", "До сайта Яндекса на момент замера · ответов ${result.successfulAttempts}/${result.attemptsMade}. В играх может отличаться.", true)
     }
 }

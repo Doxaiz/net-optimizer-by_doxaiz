@@ -59,6 +59,8 @@ import com.doxaiz.netoptimizer.core.net.CustomTarget
 import com.doxaiz.netoptimizer.core.net.PingStatus
 import com.doxaiz.netoptimizer.core.net.PingCatalog
 import com.doxaiz.netoptimizer.core.net.PingResult
+import com.doxaiz.netoptimizer.core.net.PingResultValidity
+import com.doxaiz.netoptimizer.core.net.validity
 import com.doxaiz.netoptimizer.core.net.PingTarget
 import com.doxaiz.netoptimizer.core.net.PingTester
 import com.doxaiz.netoptimizer.core.net.SpeedResult
@@ -563,9 +565,9 @@ fun ToolsScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foregroun
                                 }
                                 Column(horizontalAlignment = Alignment.End) {
                                     Text(
-                                        r?.takeIf { it.avgMs >= 0 }?.let { "${it.avgMs} мс" } ?: "—",
+                                        r?.takeIf { it.validity() == PingResultValidity.MEASURED }?.let { "${it.avgMs} мс" } ?: "—",
                                         color = when {
-                                            r == null || r.avgMs < 0 -> Color.Gray
+                                            r == null || r.validity() != PingResultValidity.MEASURED -> Color.Gray
                                             r.avgMs <= 50 -> AccentGreen
                                             r.avgMs <= 100 -> AccentCyan
                                             else -> AccentRed
@@ -923,9 +925,11 @@ private fun probeShortDescription(result: PingResult): String = when (result.sta
     PingStatus.NETWORK_CHECK_UNAVAILABLE -> "Проверка сети недоступна"
     PingStatus.RESOLUTION_FAILED -> "Адрес не найден"
     PingStatus.COMPLETED -> {
-        val failed = result.attemptsMade - result.successfulAttempts
-        val jitter = if (result.jitterMs >= 0) "разброс ${result.jitterMs} мс · " else ""
-        "$jitter$failed/${result.attemptsMade} неудач"
+        if (result.validity() == PingResultValidity.INVALID) "Нет достоверных данных" else {
+            val failed = result.attemptsMade - result.successfulAttempts
+            val jitter = if (result.jitterMs >= 0) "разброс ${result.jitterMs} мс · " else ""
+            "$jitter$failed/${result.attemptsMade} неудач"
+        }
     }
 }
 
@@ -938,6 +942,10 @@ private fun PingDetails(result: PingResult) {
         PingStatus.NETWORK_CHECK_UNAVAILABLE -> Text("Не удалось отследить мобильную сеть. Повторите проверку.", color = MaterialTheme.colorScheme.error)
         PingStatus.RESOLUTION_FAILED -> Text("Не удалось определить IP-адрес цели через мобильную сеть. Проверьте адрес и повторите попытку.", color = MaterialTheme.colorScheme.error)
         PingStatus.COMPLETED -> {
+            if (result.validity() == PingResultValidity.INVALID) {
+                Text("Результат недостоверен. Повторите замер.", color = MaterialTheme.colorScheme.error)
+                return
+            }
             val failed = result.attemptsMade - result.successfulAttempts
             val latencyColor = when {
                 result.avgMs < 0 -> MaterialTheme.colorScheme.error

@@ -40,7 +40,7 @@ class NetworkConditionsCardTest {
     @Test fun congestionIsCautionRatherThanUnusable() {
         compose.setContent { NetworkConditionsCardForTest(usable.copy(notCongested = false), onRefresh = {}) }
         compose.onNodeWithText("Осторожно").assertIsDisplayed()
-        compose.onNodeWithText("Замер возможен, но условия сети нестабильны.").assertIsDisplayed()
+        compose.onNodeWithText("Есть особенности сети. Проверьте детали.").assertIsDisplayed()
         compose.onNodeWithText("Непригодна").assertDoesNotExist()
     }
 

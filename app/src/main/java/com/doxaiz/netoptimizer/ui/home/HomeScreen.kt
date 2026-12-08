@@ -25,6 +25,8 @@ import com.doxaiz.netoptimizer.core.net.CellularNetwork
 import android.os.SystemClock
 import android.net.Network
 import com.doxaiz.netoptimizer.core.net.PingResult
+import com.doxaiz.netoptimizer.core.net.PingResultValidity
+import com.doxaiz.netoptimizer.core.net.validity
 import com.doxaiz.netoptimizer.core.net.PingTarget
 import com.doxaiz.netoptimizer.core.net.PingTester
 import com.doxaiz.netoptimizer.core.util.QualityText
@@ -136,7 +138,7 @@ fun HomeScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foreground
                         checkPhase = CheckPhase.TCP
                     }
                 }
-                val best = if (includeDns && result.avgMs >= 0) {
+                val best = if (includeDns && result.validity() == PingResultValidity.MEASURED) {
                     checkPhase = CheckPhase.DNS
                     DnsBenchmark(context).benchmarkAll().firstOrNull { it.ms >= 0 }
                 } else null
@@ -145,7 +147,7 @@ fun HomeScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foreground
                 } else {
                     measuredNetwork = network
                     checkResult = result
-                    ping = result.avgMs.takeIf { it >= 0 }
+                    ping = result.avgMs.takeIf { result.validity() == PingResultValidity.MEASURED }
                     jitter = result.jitterMs.takeIf { ping != null && it >= 0 }
                     dns = best
                 }

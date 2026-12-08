@@ -20,7 +20,7 @@ data class TcpProbeSummary(
             val average = if (successful.isEmpty()) -1 else successful.average().roundToInt()
             val jitter = if (successful.size < 2) -1 else
                 successful.zipWithNext { a, b -> abs(a - b) }.average().roundToInt()
-            val failures = if (samples.isEmpty()) -1 else (samples.size - successful.size) * 100 / samples.size
+            val failures = if (samples.isEmpty()) -1 else ((samples.size - successful.size).toLong() * 100 / samples.size).toInt()
             return TcpProbeSummary(samples.size, successful.size, average, jitter, failures)
         }
     }

@@ -34,6 +34,13 @@ class NetworkConditionTest {
             NetworkConditionPolicy.verdict(good.copy(temporarilyUnmetered = true, metered = true)).level)
     }
 
+    @Test fun roamingAloneDoesNotClaimAnUnstableConnection() {
+        val verdict = NetworkConditionPolicy.verdict(good.copy(notRoaming = false))
+        assertEquals(NetworkConditionLevel.CAUTION, verdict.level)
+        assertEquals("Есть особенности сети. Проверьте детали.", verdict.headline)
+        assertTrue(verdict.details.any { it.contains("Роуминг") })
+    }
+
     @Test fun captivePortalIsUnusableEvenWhenValidatedFlagArrivesLate() {
         val verdict = NetworkConditionPolicy.verdict(good.copy(captivePortal = true, validated = true))
         assertEquals(NetworkConditionLevel.UNUSABLE, verdict.level)

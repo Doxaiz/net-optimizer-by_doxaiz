@@ -43,7 +43,7 @@ internal object PingMeasurementPlan {
             if (status == PingStatus.COMPLETED) summary.averageMs else -1,
             if (status == PingStatus.COMPLETED) summary.jitterMs else -1,
             if (status == PingStatus.COMPLETED) summary.failedPercent else -1,
-            status == PingStatus.COMPLETED && summary.averageMs in 0..150 && summary.failedPercent == 0,
+            status == PingStatus.COMPLETED && summary.averageMs in 0..150 && summary.successes == summary.attempts && summary.attempts > 0,
             summary.attempts, summary.successes, status, distribution?.medianMs, distribution?.maximumMs)
     }
 }

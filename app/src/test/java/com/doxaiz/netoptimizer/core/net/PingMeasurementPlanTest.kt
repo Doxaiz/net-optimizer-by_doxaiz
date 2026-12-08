@@ -9,6 +9,16 @@ import org.junit.Test
 class PingMeasurementPlanTest {
     private val target = PingTarget("Test", "example.com", 443, "")
 
+    @Test fun roundedFailurePercentageDoesNotMarkSeriesAsPerfect() {
+        val samples = List(200) { if (it == 0) -1 else 20 }
+        val result = PingMeasurementPlan.result(target, samples, PingStatus.COMPLETED)
+        assertEquals(0, result.lossPercent) // integer percentage is rounded down
+        assertEquals(199, result.successfulAttempts)
+        assertFalse(result.ok)
+        assertFalse(PingMeasurementPlan.result(target, emptyList(), PingStatus.COMPLETED).ok)
+        assertTrue(PingMeasurementPlan.result(target, listOf(20, 30), PingStatus.COMPLETED).ok)
+    }
+
     @Test fun reportsOnlyCompletedTcpAttempts() = runBlocking {
         val progress = mutableListOf<Int>()
         val answers = listOf(20, -1, 40).iterator()
