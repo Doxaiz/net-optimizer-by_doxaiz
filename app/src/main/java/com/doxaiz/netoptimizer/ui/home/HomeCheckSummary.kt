@@ -16,9 +16,13 @@ internal fun homeCheckSummary(result: PingResult): HomeCheckSummary = when (resu
     PingStatus.NETWORK_CHECK_UNAVAILABLE -> HomeCheckSummary("Проверка сети недоступна", "Не удалось отследить мобильное подключение. Попробуйте ещё раз.", false)
     PingStatus.LOW_BATTERY -> HomeCheckSummary("Проверка приостановлена", "Нужен заряд не ниже 20% и доступные данные батареи.", false)
     PingStatus.RESOLUTION_FAILED -> HomeCheckSummary("Сайт не найден", "Не удалось определить адрес Яндекса. Проверьте подключение.", false)
-    PingStatus.COMPLETED -> if (result.avgMs < 0 || result.successfulAttempts <= 0 || result.attemptsMade <= 0) {
-        HomeCheckSummary("Нет ответа", "Сайт не ответил на TCP-подключения. Попробуйте ещё раз.", false)
-    } else {
-        HomeCheckSummary("${result.avgMs} мс", "До сайта Яндекса на момент замера · ответов ${result.successfulAttempts}/${result.attemptsMade}. В играх может отличаться.", true)
+    PingStatus.COMPLETED -> when {
+        result.attemptsMade <= 0 || result.successfulAttempts !in 0..result.attemptsMade ||
+            (result.successfulAttempts > 0 && result.avgMs < 0) ||
+            (result.successfulAttempts == 0 && result.avgMs >= 0) ->
+            HomeCheckSummary("Нет данных", "Результат проверки недостоверен. Повторите замер.", false)
+        result.successfulAttempts == 0 ->
+            HomeCheckSummary("Нет ответа", "Сайт не ответил на TCP-подключения. Попробуйте ещё раз.", false)
+        else -> HomeCheckSummary("${result.avgMs} мс", "До сайта Яндекса на момент замера · ответов ${result.successfulAttempts}/${result.attemptsMade}. В играх может отличаться.", true)
     }
 }

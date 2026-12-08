@@ -27,6 +27,24 @@ class HomeCheckSummaryTest {
         assertFalse(homeCheckSummary(result(PingStatus.COMPLETED, 5, 0, 0)).hasMeasurement)
     }
 
+    @Test fun noResponsesAndInconsistentResultsHaveDifferentExplanations() {
+        val noResponses = homeCheckSummary(result(PingStatus.COMPLETED, -1, 6, 0))
+        assertEquals("Нет ответа", noResponses.headline)
+        assertFalse(noResponses.hasMeasurement)
+        val invalid = listOf(
+            result(PingStatus.COMPLETED, -1, 0, 0),
+            result(PingStatus.COMPLETED, 42, 6, 7),
+            result(PingStatus.COMPLETED, 42, 6, -1),
+            result(PingStatus.COMPLETED, -1, 6, 2),
+            result(PingStatus.COMPLETED, 42, 6, 0)
+        )
+        invalid.forEach {
+            val summary = homeCheckSummary(it)
+            assertEquals("Нет данных", summary.headline)
+            assertFalse(summary.hasMeasurement)
+        }
+    }
+
     @Test fun statusExplainsLikelyCauseRatherThanInventingAnImprovement() {
         val noCellular = homeCheckSummary(result(PingStatus.NO_CELLULAR))
         assertEquals("Мобильная сеть недоступна", noCellular.headline)
