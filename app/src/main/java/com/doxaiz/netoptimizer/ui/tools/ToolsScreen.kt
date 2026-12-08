@@ -357,7 +357,7 @@ fun ToolsScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foregroun
                     Column(Modifier.padding(14.dp)) {
                         Text("Бенчмарк DNS", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(Modifier.height(8.dp))
-                        Text("Пять запросов example.com по обычному UDP/53 без шифрования; для медианы нужно минимум 3 корректных ответа. Повторные ответы могут идти из кэша, а сеть может перехватывать DNS: результат не подтверждает личность сервера. Это не проверка или включение Private DNS (DoT).", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("5 запросов example.com по UDP/53 без шифрования. Для медианы нужны 3 корректных ответа. Возможны кэш и перехват: личность сервера не подтверждается. Private DNS (DoT) не проверяется и не включается.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         dnsList.forEach { d ->
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
