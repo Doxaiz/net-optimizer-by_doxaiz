@@ -77,6 +77,36 @@ class DownloadLatencyProbeTest {
         assertFalse(probe.samplerRunning())
     }
 
+    @Test fun timedOutSamplerDoesNotExposeIncompleteResults() {
+        val entered = Semaphore(0)
+        val release = Semaphore(0)
+        val calls = AtomicInteger()
+        val probe = DownloadLatencyProbe(AtomicBoolean(false), {}, {
+            if (calls.incrementAndGet() <= 4) 20 else {
+                entered.release()
+                check(release.tryAcquire(15, TimeUnit.SECONDS))
+                60
+            }
+        }, sampleIntervalMs = 0)
+        try {
+            probe.measureIdle()
+            probe.onBytes(100)
+            assertTrue(entered.tryAcquire(15, TimeUnit.SECONDS))
+            probe.onBytes(100)
+            val result = probe.finish() // sampler remains blocked beyond the 2-second safety join
+            assertTrue(probe.samplerRunning())
+            assertEquals(4, result.idleSuccesses)
+            assertEquals(0, result.loadedSuccesses)
+            assertNull(result.loadedMedianMs)
+            assertNull(result.differenceMs)
+        } finally {
+            release.release()
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(15)
+            while (probe.samplerRunning() && System.nanoTime() < deadline) Thread.sleep(10)
+            assertFalse("sampler did not release after timeout", probe.samplerRunning())
+        }
+    }
+
     @Test fun noLoadedSamplingWhenIdleProbesFail() {
         val calls = AtomicInteger()
         val probe = DownloadLatencyProbe(AtomicBoolean(false), {}, { calls.incrementAndGet(); -1 }, 0)
