@@ -72,5 +72,14 @@ try:
     tap("Трафик")
     time.sleep(3)
     shot("12-large-font-traffic")
+
+    # Android supports larger text as well; keep this separate from the 150% review.
+    adb("shell", "settings", "put", "system", "font_scale", "2.0")
+    tap("Главная")
+    time.sleep(3)
+    shot("13-max-font-home")
+    tap("Трафик")
+    time.sleep(3)
+    shot("14-max-font-traffic")
 finally:
     adb("shell", "settings", "delete", "system", "font_scale", check=False)
