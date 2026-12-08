@@ -70,7 +70,8 @@ def keep_awake():
     adb("shell", "wm", "dismiss-keyguard", check=False)
 
 
-FAILURES = {"Для замера подключите мобильный интернет.", "Android не предоставил мобильные счётчики.",
+NO_MOBILE_MESSAGE = "Выберите мобильный интернет. При подключении через VPN замер недоступен."
+FAILURES = {NO_MOBILE_MESSAGE, "Android не предоставил мобильные счётчики.",
             "Сеть изменилась или её нельзя проверить. Повторите замер.", "Замер прерван или счётчики сброшены. Повторите."}
 
 
@@ -205,7 +206,7 @@ try:
     if measured:
         # Some emulator images keep the cellular interface and its counters after `svc data disable`.
         notice("Emulator kept mobile counters after disabling data; the no-network branch was not reproduced", result)
-    elif result != "Для замера подключите мобильный интернет.":
+    elif result != NO_MOBILE_MESSAGE:
         raise RuntimeError("Unexpected offline measurement result: " + result)
     # Shortcuts select a historical sort but never grant usage access or open Settings.
     for button, selected in (("История скачивания ↓", "Сортировка истории: скачивание"),
@@ -228,7 +229,7 @@ try:
         notice("Mobile counter measurement (attempt %d)" % (attempt + 1), result)
         if result.startswith("За "):
             break
-        if result != "Для замера подключите мобильный интернет.":
+        if result != NO_MOBILE_MESSAGE:
             raise RuntimeError("Unexpected measurement result: " + result)
         time.sleep(10)
     if result.startswith("За "):
@@ -240,7 +241,7 @@ try:
             notice("Mobile load comparison", wait_comparison())
         else:
             notice("Second mobile sample unavailable; comparison UI not verified", second)
-    elif result == "Для замера подключите мобильный интернет.":
+    elif result == NO_MOBILE_MESSAGE:
         # Print evidence instead of silently skipping the comparison scenario.
         networks = adb("shell", "dumpsys", "connectivity", check=False).split("NetworkAgentInfo")[1:4]
         notice("This emulator did not expose an active cellular network; comparison UI not verified",
