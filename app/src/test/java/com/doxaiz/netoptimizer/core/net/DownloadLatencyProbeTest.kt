@@ -16,26 +16,35 @@ class DownloadLatencyProbeTest {
         val probe = DownloadLatencyProbe(AtomicBoolean(false), {}, {
             if (calls.incrementAndGet() <= 4) 20 else {
                 entered.release()
-                check(release.tryAcquire(3, TimeUnit.SECONDS))
+                check(release.tryAcquire(15, TimeUnit.SECONDS))
                 60
             }
         }, sampleIntervalMs = 0)
-        probe.measureIdle()
-        probe.onBytes(100)
-        repeat(3) {
-            assertTrue(entered.tryAcquire(3, TimeUnit.SECONDS))
+        try {
+            probe.measureIdle()
             probe.onBytes(100)
-            release.release()
+            // Release every one of the eight bounded probes only after bytes advance.
+            repeat(8) {
+                assertTrue("sampler did not start the next probe", entered.tryAcquire(15, TimeUnit.SECONDS))
+                probe.onBytes(100)
+                release.release()
+            }
+            // Let the bounded sampler finish before finish() sets active=false. Otherwise a
+            // heavily loaded runner can hit finish's 2s safety timeout and discard all samples.
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(15)
+            while (probe.samplerRunning() && System.nanoTime() < deadline) Thread.sleep(10)
+            assertFalse("sampler did not finish", probe.samplerRunning())
+            val result = probe.finish()
+            assertEquals(4, result.idleSuccesses)
+            assertEquals(8, result.loadedSuccesses)
+            assertEquals(20, result.idleMedianMs)
+            assertEquals(60, result.loadedMedianMs)
+            assertEquals(40, result.differenceMs)
+            assertEquals(12, calls.get())
+        } finally {
+            release.release(8)
+            probe.finish()
         }
-        // Beginning the next attempt proves the preceding sample has already been recorded.
-        assertTrue(entered.tryAcquire(3, TimeUnit.SECONDS))
-        release.release()
-        val result = probe.finish()
-        assertEquals(4, result.idleSuccesses)
-        assertTrue(result.loadedSuccesses >= 3)
-        assertEquals(20, result.idleMedianMs)
-        assertEquals(60, result.loadedMedianMs)
-        assertEquals(40, result.differenceMs)
     }
 
     @Test fun uploadStreamProgressCanOverlapProbeWithoutClaimingDelivery() {
