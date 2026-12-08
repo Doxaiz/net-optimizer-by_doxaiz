@@ -174,17 +174,18 @@ fun HomeScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foreground
                     dns = { DnsBenchmark(context).benchmarkAll().firstOrNull { it.ms >= 0 } },
                     onDnsStart = { checkPhase = CheckPhase.DNS }
                 )
-                when (if (guard.valid(CellularNetwork.active(context))) outcome else HomeCheckOutcome.NetworkChanged) {
+                val effectiveOutcome = if (guard.valid(CellularNetwork.active(context))) outcome else HomeCheckOutcome.NetworkChanged
+                when (effectiveOutcome) {
                     HomeCheckOutcome.NetworkChanged -> {
                         errorText = "Сеть изменилась. Повторите проверку."
                         checkPhase = CheckPhase.ERROR
                     }
                     is HomeCheckOutcome.Completed -> {
                         measuredNetwork = network
-                        checkResult = outcome.ping
-                        ping = outcome.ping.avgMs.takeIf { outcome.ping.validity() == PingResultValidity.MEASURED }
-                        jitter = outcome.ping.jitterMs.takeIf { ping != null && it >= 0 }
-                        dns = outcome.dns
+                        checkResult = effectiveOutcome.ping
+                        ping = effectiveOutcome.ping.avgMs.takeIf { effectiveOutcome.ping.validity() == PingResultValidity.MEASURED }
+                        jitter = effectiveOutcome.ping.jitterMs.takeIf { ping != null && it >= 0 }
+                        dns = effectiveOutcome.dns
                         checkCompletedAt = SystemClock.elapsedRealtime()
                         checkPhase = CheckPhase.DONE
                     }
