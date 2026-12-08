@@ -18,6 +18,17 @@ class SignalHistoryCardTest {
         compose.onNodeWithText("Последний опрос: 3 с назад · 4G · -95 дБм").assertIsDisplayed()
     }
 
+    @Test fun missingOnlyPollStillShowsWhenPhoneWasChecked() {
+        compose.setContent { SignalHistoryCard(listOf(SignalObservation(1_000, null, "4G")), 4_000) }
+        compose.onNodeWithText("Телефон не предоставил данные LTE или 5G.").assertIsDisplayed()
+        compose.onNodeWithText("Последний опрос: 3 с назад · нет данных").assertIsDisplayed()
+    }
+
+    @Test fun emptyHistoryWaitsForFirstPoll() {
+        compose.setContent { SignalHistoryCard(emptyList(), 4_000) }
+        compose.onNodeWithText("Ожидаем первый опрос.").assertIsDisplayed()
+    }
+
     @Test fun missingLatestPollDoesNotPresentOldValueAsCurrent() {
         compose.setContent {
             SignalHistoryCard(listOf(SignalObservation(1_000, -95, "4G"), SignalObservation(4_000, null, "5G")), 4_000)

@@ -12,8 +12,12 @@ if [[ -n ${2:-} ]]; then
 fi
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-log="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/netoptimizer-rust-instrumentation.log"
 test_class=${1:-com.doxaiz.netoptimizer.core.net.NativeMeasurementsInstrumentedTest}
+# Retain per-class diagnostics, including successful runs preceding a crash.
+log_dir="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/netoptimizer-instrumentation"
+mkdir -p "$log_dir"
+safe_class=$(printf '%s' "$test_class" | tr -c 'A-Za-z0-9._-' '_')
+log="$log_dir/$safe_class.log"
 status=0
 adb shell am instrument -w -r -e class \
   "$test_class" \

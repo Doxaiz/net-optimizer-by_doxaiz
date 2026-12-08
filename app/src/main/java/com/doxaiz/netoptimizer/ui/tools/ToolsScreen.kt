@@ -722,7 +722,10 @@ internal fun SignalHistoryCard(points: List<SignalObservation>, nowMs: Long) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("ДИНАМИКА СИГНАЛА", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (valid.isEmpty()) {
-                Text("Ожидаем данные LTE или 5G от телефона.", style = MaterialTheme.typography.bodyMedium)
+                Text(if (latestLabel == null) "Ожидаем первый опрос." else "Телефон не предоставил данные LTE или 5G.", style = MaterialTheme.typography.bodyMedium)
+                if (latestLabel != null) {
+                    Text(latestLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             } else {
                 val ranges = SignalHistory.rangesByTechnology(points)
                 Text("За видимый период: " + ranges.entries.joinToString(" · ") { (technology, range) ->

@@ -60,6 +60,14 @@ jobs:
             bash scripts/run-rust-instrumentation.sh com.doxaiz.netoptimizer.ui.tools.SignalMissingGuidanceTest ${{ matrix.page_size }}
             bash scripts/run-rust-instrumentation.sh com.doxaiz.netoptimizer.ui.tools.SignalHistoryCardTest ${{ matrix.page_size }}
             bash scripts/run-rust-instrumentation.sh com.doxaiz.netoptimizer.ui.traffic.TrafficHistorySearchTest ${{ matrix.page_size }}
+      - name: Preserve emulator failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-instrumentation-diagnostics-api${{ matrix.api }}-${{ matrix.page_size }}
+          path: ${{ runner.temp }}/netoptimizer-instrumentation/
+          if-no-files-found: warn
+          retention-days: 7
 
   fallback:
     runs-on: ubuntu-latest
