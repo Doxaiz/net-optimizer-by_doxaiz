@@ -57,9 +57,7 @@ fun SectionHeader(label: String, caption: String? = null, modifier: Modifier = M
             Text(
                 label,
                 style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
         if (caption != null) {
