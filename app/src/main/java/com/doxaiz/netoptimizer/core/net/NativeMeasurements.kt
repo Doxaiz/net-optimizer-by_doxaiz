@@ -21,6 +21,7 @@ internal object NativeMeasurements {
         val result = try { tcpNative(samples.toIntArray()) } catch (_: LinkageError) { return null }
         if (result == null || result.size != 5 || result[0] != samples.size || result[1] !in 0..samples.size) return null
         val successes = result[1]
+        if (successes != samples.count { it >= 0 }) return null
         val expectedFailures = if (samples.isEmpty()) -1 else (samples.size - successes) * 100 / samples.size
         if (result[4] != expectedFailures ||
             (if (successes == 0) result[2] != -1 else result[2] < 0) ||
@@ -32,6 +33,21 @@ internal object NativeMeasurements {
     fun median(samples: List<Int>, minimum: Int): Int? {
         if (!available || minimum <= 0 || samples.size > MAX_SAMPLES) return null
         val result = try { medianNative(samples.toIntArray(), minimum) } catch (_: LinkageError) { return null }
-        return result.takeIf { it >= -1 }
+        return checkedMedian(samples, minimum, result)
+    }
+
+    /** Reject impossible JNI output; null asks the caller to calculate in Kotlin. */
+    internal fun checkedMedian(samples: List<Int>, minimum: Int, result: Int): Int? {
+        if (minimum <= 0) return null
+        var count = 0
+        var minimumValue = Int.MAX_VALUE
+        var maximumValue = 0
+        for (value in samples) if (value >= 0) {
+            count++
+            minimumValue = minOf(minimumValue, value)
+            maximumValue = maxOf(maximumValue, value)
+        }
+        if (count < minimum) return result.takeIf { it == -1 }
+        return result.takeIf { it in minimumValue..maximumValue }
     }
 }
