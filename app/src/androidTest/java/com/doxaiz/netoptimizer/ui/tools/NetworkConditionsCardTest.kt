@@ -32,8 +32,16 @@ class NetworkConditionsCardTest {
         var refreshed = false
         compose.setContent { NetworkConditionsCardForTest(usable, onRefresh = { refreshed = true }) }
         compose.onNodeWithText("Android не сообщает об ограничениях сети.").assertIsDisplayed()
+        compose.onNodeWithText("Без отметок").assertIsDisplayed()
         compose.onNodeWithText("Обновить условия сети").assertIsDisplayed().performClick()
         compose.runOnIdle { assertTrue("refresh button must trigger a re-read", refreshed) }
+    }
+
+    @Test fun congestionIsCautionRatherThanUnusable() {
+        compose.setContent { NetworkConditionsCardForTest(usable.copy(notCongested = false), onRefresh = {}) }
+        compose.onNodeWithText("Осторожно").assertIsDisplayed()
+        compose.onNodeWithText("Замер возможен, но условия сети нестабильны.").assertIsDisplayed()
+        compose.onNodeWithText("Непригодна").assertDoesNotExist()
     }
 
     @Test fun captivePortalIsRenderedAsUnusableWithReason() {

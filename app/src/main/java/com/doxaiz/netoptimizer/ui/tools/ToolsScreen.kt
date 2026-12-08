@@ -770,7 +770,7 @@ private fun NetworkConditionsCard(conditions: NetworkConditions?, onRefresh: () 
                 Text("УСЛОВИЯ СЕТИ ПО ДАННЫМ ANDROID", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 StatusPill(
                     when (verdict?.level) {
-                        NetworkConditionLevel.GOOD -> "Норма"
+                        NetworkConditionLevel.GOOD -> "Без отметок"
                         NetworkConditionLevel.CAUTION -> "Осторожно"
                         NetworkConditionLevel.UNUSABLE -> "Непригодна"
                         null -> "Нет данных"
@@ -787,10 +787,14 @@ private fun NetworkConditionsCard(conditions: NetworkConditions?, onRefresh: () 
                 Text("Условия мобильной сети недоступны: активная сеть может отсутствовать или Android не предоставил её данные.", style = MaterialTheme.typography.bodyMedium)
             } else {
                 Text(verdict.headline, style = MaterialTheme.typography.bodyMedium,
-                    color = if (verdict.level == NetworkConditionLevel.GOOD) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
+                    color = when (verdict.level) {
+                        NetworkConditionLevel.GOOD -> MaterialTheme.colorScheme.onSurface
+                        NetworkConditionLevel.CAUTION -> MaterialTheme.colorScheme.onSurface
+                        NetworkConditionLevel.UNUSABLE -> MaterialTheme.colorScheme.error
+                    })
                 verdict.details.forEach { Text("• " + it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
-            Text("Это флаги системы на момент последнего обновления, а не замер скорости, задержки или нагрузки от других приложений. Условия могут измениться в любой момент; приложение не переключает сеть и не меняет настройки.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Состояние на момент обновления, не замер скорости или задержки. Условия могут измениться.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             OutlinedButton(onClick = onRefresh, modifier = Modifier.fillMaxWidth()) { Text("Обновить условия сети") }
     }
 }
