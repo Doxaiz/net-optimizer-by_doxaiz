@@ -208,14 +208,20 @@ class TrafficMonitor(private val context: Context) {
             val pm = context.packageManager
             val info = pm.getApplicationInfo(target.packageName, 0)
             val packages = pm.getPackagesForUid(target.uid)?.toList().orEmpty()
-            val dialer = try { context.getSystemService(android.telecom.TelecomManager::class.java)?.defaultDialerPackage } catch (_: Exception) { null }
-            val sms = try { android.provider.Telephony.Sms.getDefaultSmsPackage(context) } catch (_: Exception) { null }
-            val launcher = try {
-                pm.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
-            } catch (_: Exception) { null }
-            val protected = protectedByUser() + protectedPackages + listOfNotNull(dialer, sms, launcher)
+            val roles = protectedRolePackages(
+                dialer = {
+                    val telecom = context.getSystemService(android.telecom.TelecomManager::class.java)
+                        ?: throw IllegalStateException("Telecom service unavailable")
+                    telecom.defaultDialerPackage
+                },
+                sms = { android.provider.Telephony.Sms.getDefaultSmsPackage(context) },
+                launcher = { pm.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName }
+            ) ?: return@withContext false
+            val protected = protectedByUser() + protectedPackages + roles
             StopPolicy.eligible(target, Process.myUid(), info.uid, packages,
                 info.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0, protected)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (_: Exception) { false }
     }
 

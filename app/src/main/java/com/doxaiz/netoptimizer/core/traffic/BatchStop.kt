@@ -18,6 +18,17 @@ internal object StopPolicy {
             !system && target.packageName !in protected
 }
 
+/** A failed system role lookup is not evidence that there is no protected app. */
+internal fun protectedRolePackages(
+    dialer: () -> String?, sms: () -> String?, launcher: () -> String?
+): Set<String>? = try {
+    listOfNotNull(dialer(), sms(), launcher()).toSet()
+} catch (e: kotlinx.coroutines.CancellationException) {
+    throw e
+} catch (_: Exception) {
+    null
+}
+
 /** Every target is revalidated immediately before sending; cancellation prevents later commands. */
 internal object BatchStop {
     suspend fun run(

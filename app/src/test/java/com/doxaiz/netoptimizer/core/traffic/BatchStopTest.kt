@@ -26,6 +26,17 @@ class BatchStopTest {
         assertTrue(allowed(t = target.copy(uid = 110123), uid = 110123))
     }
 
+    @Test fun roleLookupFailureNeverRemovesProtection() {
+        assertEquals(setOf("dialer", "home"), protectedRolePackages({ "dialer" }, { null }, { "home" }))
+        assertNull(protectedRolePackages({ throw SecurityException() }, { "sms" }, { "home" }))
+        assertNull(protectedRolePackages({ "dialer" }, { throw IllegalStateException() }, { "home" }))
+        assertNull(protectedRolePackages({ "dialer" }, { "sms" }, { throw SecurityException() }))
+        try {
+            protectedRolePackages({ throw CancellationException() }, { null }, { null })
+            fail("Expected cancellation")
+        } catch (_: CancellationException) { }
+    }
+
     @Test fun checksEveryTargetAndDoesNotSendForProtectedTargets() = runBlocking {
         val other = StopTarget(10124, "org.example.other", "Второй")
         val checked = mutableListOf<StopTarget>()
