@@ -29,6 +29,11 @@ class SignalHistoryCardTest {
         compose.onNodeWithText("Ожидаем первый опрос.").assertIsDisplayed()
     }
 
+    @Test fun signalSourceDoesNotImplyTheDataSimWasIdentified() {
+        compose.setContent { SignalProvenanceNote() }
+        compose.onNodeWithText("Одна из зарегистрированных сот. При нескольких SIM она может не относиться к мобильным данным.").assertIsDisplayed()
+    }
+
     @Test fun unknownMeasurementAgeIsVisibleToTheUser() {
         compose.setContent { MeasurementAgeLabel(null, 0) }
         compose.onNodeWithText("Время проверки неизвестно. Условия сети могли измениться.").assertIsDisplayed()

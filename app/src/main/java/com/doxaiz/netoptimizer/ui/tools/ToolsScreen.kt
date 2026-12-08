@@ -34,6 +34,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.ui.unit.dp
 import com.doxaiz.netoptimizer.core.cellular.CarrierProfiles
 import com.doxaiz.netoptimizer.core.cellular.SignalMonitor
+import com.doxaiz.netoptimizer.core.cellular.SignalProvenance
 import com.doxaiz.netoptimizer.core.cellular.SignalHelpPolicy
 import com.doxaiz.netoptimizer.core.cellular.SignalFreshness
 import com.doxaiz.netoptimizer.core.cellular.SignalFreshnessStatus
@@ -304,6 +305,7 @@ fun ToolsScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foregroun
                             SignalFreshnessStatus.FRESH -> "Время данных модема приблизительное; актуальность не гарантирована."
                         }
                         freshnessText?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        if (signal.networkType != "—") SignalProvenanceNote()
                         Spacer(Modifier.height(8.dp))
                         if (details) CurrentCellDetails(signal)
                         if (details && signal.neighbors.isNotEmpty()) {
@@ -769,7 +771,7 @@ internal fun SignalHistoryCard(points: List<SignalObservation>, nowMs: Long) {
                         point.rsrp?.let { drawCircle(lineColor, radius = 3f, center = Offset(x(point), y(it))) }
                     }
                 }
-                Text("Прошлое ← → сейчас · сверху −30, снизу −160 дБм. Разрывы — нет данных, большой перерыв или смена 4G/5G.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Прошлое ← → сейчас · сверху −30, снизу −160 дБм. Разрывы — нет данных, большой перерыв или смена 4G/5G. Сота или SIM могли меняться.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Text("До 2 минут опросов, только пока открыт раздел. Устаревшие данные скрыты; если их возраст неизвестен, свежесть не гарантирована. При выходе история очищается.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -845,15 +847,20 @@ private fun BatteryStatusCard(signal: SignalState, nowMs: Long) {
 }
 
 @Composable
+internal fun SignalProvenanceNote() {
+    Text(SignalProvenance.NOTICE, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
 private fun CurrentCellDetails(signal: SignalState) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text("Текущая сота", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Данные соты", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (!signal.hasPermission) {
             Text("Разрешите доступ к местоположению, чтобы увидеть данные соты.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else if (signal.networkType == "—") {
             Text("Нет доступных свежих данных 4G или 5G.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
-            Text("${signal.operator} · ${signal.networkType}", style = MaterialTheme.typography.bodyMedium)
+            Text("Сота: ${signal.networkType} · оператор телефона: ${signal.operator}", style = MaterialTheme.typography.bodyMedium)
             val source = when (signal.bandSource) {
                 RadioChannels.BandSource.DEVICE -> "данные телефона"
                 RadioChannels.BandSource.CHANNEL -> "расчёт по LTE-каналу"

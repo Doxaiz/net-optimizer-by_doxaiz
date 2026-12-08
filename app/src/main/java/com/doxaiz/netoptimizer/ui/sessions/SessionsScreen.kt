@@ -171,7 +171,7 @@ fun SessionsScreen(modifier: Modifier = Modifier, controller: SessionController,
                     SessionMetric("Неудачные TCP-подключения", percent(detail.lossPercent), SessionInsights.failureLevel(detail.lossPercent), "Доля неудачных попыток подключения к сайту, не потери пакетов в игре.")
                     Text("Наибольшая средняя задержка серии: ${ms(detail.maxPingMs)} · Длительность: ${SessionInsights.formatDuration(detail.durationSec)}", style = MaterialTheme.typography.bodySmall)
                     val signal = if (detail.avgRsrp in -160..-30) "${detail.avgRsrp} дБм" else "нет данных"
-                    Text("При сохранении: ${detail.operator} · сигнал $signal · диапазон ${detail.band}. Это не средний сигнал; старые данные могут устареть.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("При сохранении: ${detail.operator} · сигнал $signal · диапазон ${detail.band}. Это не средний сигнал; оператор и сота могут относиться к разным SIM.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text("ГРАФИК TCP-ЗАДЕРЖКИ", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                     PingGraph(SessionInsights.historyValues(detail.pingHistory))
                     Text("До 120 успешных серий: точка — среднее подключений. Неудачные серии и паузы не показаны.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

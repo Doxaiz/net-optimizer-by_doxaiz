@@ -16,6 +16,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.ui.unit.dp
 import com.doxaiz.netoptimizer.core.cellular.SignalMonitor
+import com.doxaiz.netoptimizer.core.cellular.SignalProvenance
 import com.doxaiz.netoptimizer.core.cellular.SignalFreshness
 import com.doxaiz.netoptimizer.core.cellular.SignalFreshnessStatus
 import com.doxaiz.netoptimizer.core.cellular.withoutCellData
@@ -230,6 +231,8 @@ fun HomeScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foreground
                         StatusPill(signal.networkType, PillTone.NEUTRAL)
                     }
                 }
+                if (validSignal) Text(SignalProvenance.NOTICE, style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         item {
