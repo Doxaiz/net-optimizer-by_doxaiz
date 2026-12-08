@@ -46,6 +46,22 @@ try:
         adb("shell", "input", "swipe", "540", "1500", "540", "600", "900")
         time.sleep(2)
         shot("05-tools-tests-scroll-%d" % i)
+    # Additional tools are hidden by default. Capture them explicitly rather than
+    # mistaking repeated bottom-of-list screenshots for coverage of expert content.
+    tap("Показать дополнительные инструменты")
+    time.sleep(2)
+    shot("05-expert-tests")
+    for i in range(1, 4):
+        adb("shell", "input", "swipe", "540", "1500", "540", "600", "900")
+        time.sleep(2)
+        shot("05-expert-tests-scroll-%d" % i)
+    tap("DNS")
+    time.sleep(3)
+    shot("05-expert-dns")
+    adb("shell", "input", "swipe", "540", "1500", "540", "600", "900")
+    time.sleep(2)
+    shot("05-expert-dns-scroll")
+    tap("Скрыть дополнительные инструменты")
     tap("Трафик")
     time.sleep(3)
     shot("06-traffic")
