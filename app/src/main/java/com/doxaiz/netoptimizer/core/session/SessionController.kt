@@ -14,7 +14,6 @@ import com.doxaiz.netoptimizer.core.cellular.SignalFreshnessStatus
 import com.doxaiz.netoptimizer.core.data.SessionEntity
 import com.doxaiz.netoptimizer.core.data.SessionRepository
 import com.doxaiz.netoptimizer.core.net.CellularNetwork
-import com.doxaiz.netoptimizer.core.net.PingStatus
 import com.doxaiz.netoptimizer.core.net.PingTarget
 import com.doxaiz.netoptimizer.core.net.PingTester
 import kotlinx.coroutines.CancellationException
@@ -101,7 +100,7 @@ class SessionController(
             state = state.copy(message = "Для замера нужен заряд не ниже 20% и доступные данные батареи.")
             return
         }
-        val manager = context.getSystemService(ConnectivityManager::class.java)
+        val manager = try { context.getSystemService(ConnectivityManager::class.java) } catch (_: Exception) { null }
         if (manager == null) {
             state = state.copy(message = "Не удалось отслеживать мобильную сеть.")
             return
@@ -151,27 +150,44 @@ class SessionController(
                     pause("Сессия приостановлена: мобильная сеть недоступна или изменилась.")
                     return@launch
                 }
-                val result = tester.test(PingTarget("Яндекс", "yandex.ru", 443, ""))
+                val outcome = SessionProbePolicy.run {
+                    tester.test(PingTarget("Яндекс", "yandex.ru", 443, ""))
+                }
                 if (!guard.valid(CellularNetwork.active(context))) {
                     pause("Сессия приостановлена: мобильная сеть недоступна или изменилась.")
                     return@launch
                 }
-                when (result.status) {
-                    PingStatus.LOW_BATTERY -> {
+                when (outcome.action) {
+                    SessionProbeAction.PAUSE_BATTERY -> {
                         pause("Сессия приостановлена: заряд ниже 20% или данные батареи недоступны.")
                         return@launch
                     }
-                    PingStatus.NO_CELLULAR, PingStatus.NETWORK_CHANGED -> {
+                    SessionProbeAction.PAUSE_NETWORK -> {
                         pause("Сессия приостановлена: мобильная сеть недоступна или изменилась.")
                         return@launch
                     }
-                    PingStatus.NETWORK_CHECK_UNAVAILABLE -> {
+                    SessionProbeAction.PAUSE_NETWORK_CHECK -> {
                         pause("Сессия приостановлена: не удалось отследить мобильную сеть.")
                         return@launch
                     }
-                    PingStatus.RESOLUTION_FAILED -> state = state.copy(message = "Не удалось определить адрес цели; повторяем замер.")
-                    PingStatus.COMPLETED -> if (result.attemptsMade > 0) {
-                        state = state.copy(progress = state.progress.addCompleted(result.avgMs, result.attemptsMade, result.successfulAttempts), message = "")
+                    SessionProbeAction.PAUSE_INVALID -> {
+                        pause("Сессия приостановлена: результат замера недостоверен. Попробуйте снова.")
+                        return@launch
+                    }
+                    SessionProbeAction.PAUSE_ERROR -> {
+                        pause("Сессия приостановлена: не удалось выполнить замер. Попробуйте снова.")
+                        return@launch
+                    }
+                    SessionProbeAction.RETRY_DNS -> state = state.copy(message = "Не удалось определить адрес цели; повторяем замер.")
+                    SessionProbeAction.RECORD -> {
+                        val result = requireNotNull(outcome.result)
+                        val progress = try {
+                            state.progress.addCompleted(result.avgMs, result.attemptsMade, result.successfulAttempts)
+                        } catch (_: IllegalArgumentException) {
+                            pause("Сессия приостановлена: не удалось добавить замер. Сохраните сессию или начните новую.")
+                            return@launch
+                        }
+                        state = state.copy(progress = progress, message = "")
                         checkpoint()
                     }
                 }

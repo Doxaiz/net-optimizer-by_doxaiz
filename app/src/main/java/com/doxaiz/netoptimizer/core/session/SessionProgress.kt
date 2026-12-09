@@ -21,6 +21,12 @@ data class SessionProgress(
         require(attemptsMade > 0 && successes in 0..attemptsMade)
         require((averageMs >= 0) == (successes > 0))
         val hasLatency = averageMs >= 0
+        // The persisted percentage multiplies failures by 100. Refuse overflow rather than
+        // saving a corrupt draft or reporting a negative failure percentage.
+        require(attempts in 0..(Long.MAX_VALUE / 100) && failures in 0..attempts)
+        require(attemptsMade.toLong() <= Long.MAX_VALUE / 100 - attempts)
+        require(sampleCount >= 0 && latencySum >= 0)
+        require(!hasLatency || (sampleCount < Int.MAX_VALUE && latencySum <= Long.MAX_VALUE - averageMs))
         return copy(
             history = if (hasLatency) (history + averageMs).takeLast(120) else history,
             sampleCount = sampleCount + if (hasLatency) 1 else 0,

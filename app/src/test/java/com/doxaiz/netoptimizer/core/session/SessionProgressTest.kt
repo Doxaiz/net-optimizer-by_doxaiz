@@ -41,6 +41,17 @@ class SessionProgressTest {
         assertEquals(2_000L, paused.elapsedAt(12_000))
     }
 
+    @Test fun countersRefuseOverflowBeforeMutatingTheSession() {
+        val nearLimit = SessionProgress(attempts = Long.MAX_VALUE / 100, failures = 0)
+        assertThrows(IllegalArgumentException::class.java) { nearLimit.addCompleted(20, 1, 1) }
+        assertEquals(Long.MAX_VALUE / 100, nearLimit.attempts)
+        val fullSamples = SessionProgress(sampleCount = Int.MAX_VALUE, latencySum = 0)
+        assertThrows(IllegalArgumentException::class.java) { fullSamples.addCompleted(20, 1, 1) }
+        val fullSum = SessionProgress(sampleCount = 1, latencySum = Long.MAX_VALUE)
+        assertThrows(IllegalArgumentException::class.java) { fullSum.addCompleted(20, 1, 1) }
+        assertThrows(IllegalArgumentException::class.java) { SessionProgress(attempts = 0, failures = 1).addCompleted(20, 1, 1) }
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun incompleteStatisticsCannotBeAdded() {
         SessionProgress().addCompleted(50, 6, 0)
