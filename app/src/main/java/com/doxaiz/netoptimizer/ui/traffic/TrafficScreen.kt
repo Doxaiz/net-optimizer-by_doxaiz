@@ -96,6 +96,11 @@ private const val TRAFFIC_HISTORY_CARD_INDEX = 3
 private class StopHalted(message: String) : Exception(message)
 
 @Composable
+internal fun ManualBackgroundDataAdvice() {
+    Text("В Android найдите «Фоновые данные», если доступны. «Неограниченный трафик» — исключение из экономии. Уведомления могут задержаться. «Остановить» завершает приложение.")
+}
+
+@Composable
 internal fun TrafficHistorySearch(query: String, resultCount: Int, onQueryChange: (String) -> Unit) {
     OutlinedTextField(
         value = query,
@@ -658,7 +663,7 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
             title = { Text("Настроить ${app.label}?") },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
-                    Text("В Android можно выключить или снова включить «Фоновые данные». Ограничение на лимитных сетях может задержать уведомления. «Остановить» завершит всё приложение.")
+                    ManualBackgroundDataAdvice()
                     Row(Modifier.fillMaxWidth().clickable {
                         appPins.setPinned(app.packageName, app.packageName !in pinnedApps)
                         pinnedApps = appPins.packages()

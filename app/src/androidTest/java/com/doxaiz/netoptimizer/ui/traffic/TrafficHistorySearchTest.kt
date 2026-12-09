@@ -20,6 +20,11 @@ import org.junit.runner.RunWith
 class TrafficHistorySearchTest {
     @get:Rule val compose = createComposeRule()
 
+    @Test fun backgroundRestrictionAdviceDistinguishesTheDataSaverException() {
+        compose.setContent { ManualBackgroundDataAdvice() }
+        compose.onNodeWithText("В Android найдите «Фоновые данные», если доступны. «Неограниченный трафик» — исключение из экономии. Уведомления могут задержаться. «Остановить» завершает приложение.").assertIsDisplayed()
+    }
+
     @Test fun clearSearchRemainsUsableAtDoubleFontScale() {
         val query = mutableStateOf("музыка")
         compose.setContent {
