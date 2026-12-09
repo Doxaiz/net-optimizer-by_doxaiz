@@ -13,7 +13,11 @@ data class SessionProgress(
 ) {
     fun resume(nowMs: Long): SessionProgress = if (segmentStartMs == null) copy(segmentStartMs = nowMs) else this
 
-    fun elapsedAt(nowMs: Long): Long = elapsedMs + (segmentStartMs?.let { (nowMs - it).coerceAtLeast(0) } ?: 0)
+    fun elapsedAt(nowMs: Long): Long {
+        // Elapsed realtime must not go backwards or overflow after a restored draft.
+        val delta = segmentStartMs?.takeIf { it >= 0 && nowMs >= it }?.let { nowMs - it } ?: 0L
+        return if (elapsedMs > Long.MAX_VALUE - delta) Long.MAX_VALUE else elapsedMs + delta
+    }
 
     fun pause(nowMs: Long): SessionProgress = copy(elapsedMs = elapsedAt(nowMs), segmentStartMs = null)
 

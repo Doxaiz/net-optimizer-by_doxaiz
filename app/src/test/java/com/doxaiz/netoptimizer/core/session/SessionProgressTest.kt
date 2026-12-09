@@ -41,6 +41,15 @@ class SessionProgressTest {
         assertEquals(2_000L, paused.elapsedAt(12_000))
     }
 
+    @Test fun elapsedTimeDoesNotOverflowOrAdvanceForInvalidClockValues() {
+        val running = SessionProgress(elapsedMs = Long.MAX_VALUE - 10).resume(100)
+        assertEquals(Long.MAX_VALUE - 10, running.elapsedAt(99))
+        assertEquals(Long.MAX_VALUE - 10, running.elapsedAt(-1))
+        assertEquals(Long.MAX_VALUE, running.elapsedAt(111))
+        assertEquals(Long.MAX_VALUE, running.pause(111).elapsedMs)
+        assertEquals(10L, SessionProgress(elapsedMs = 10, segmentStartMs = -1).elapsedAt(Long.MAX_VALUE))
+    }
+
     @Test fun countersRefuseOverflowBeforeMutatingTheSession() {
         val nearLimit = SessionProgress(attempts = Long.MAX_VALUE / 100, failures = 0)
         assertThrows(IllegalArgumentException::class.java) { nearLimit.addCompleted(20, 1, 1) }
