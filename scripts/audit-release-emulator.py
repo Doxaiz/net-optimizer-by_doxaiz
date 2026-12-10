@@ -67,14 +67,14 @@ def tap(label):
     alive()
 
 
-def tap_scroll(label, anchor, start_fraction=.75, end_fraction=.45):
+def tap_scroll(label, anchor, start_fraction=.75, end_fraction=.45, max_scrolls=2):
     """Find an action on a scrollable screen without treating a missing action as success."""
-    for attempt in range(3):
+    for attempt in range(max_scrolls + 1):
         try:
             tap(label)
             return
         except RuntimeError as error:
-            if str(error) != "UI element not found: " + label or attempt == 2:
+            if str(error) != "UI element not found: " + label or attempt == max_scrolls:
                 raise
             current = list(nodes())
             if not any(n.attrib.get("text") == anchor for n in current):

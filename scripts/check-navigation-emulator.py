@@ -16,7 +16,7 @@ def report_exception(kind, value, tb):
     import traceback
     traceback.print_exception(kind, value, tb)
     try:
-        visible = [n.attrib.get("text") for n in h["nodes"]() if n.attrib.get("text")]
+        visible = [(n.attrib.get("text"), n.attrib.get("bounds")) for n in h["nodes"]() if n.attrib.get("text")]
     except Exception:
         visible = []
     print("::error::" + (str(value) + "; visible=" + repr(visible)).replace("\n", " ")[:2500], flush=True)
@@ -42,7 +42,7 @@ try:
     # At 200% text, the shortcut can be below the initial viewport.
     adb("shell", "settings", "put", "system", "font_scale", "2.0")
     time.sleep(3)
-    h["tap_scroll"]("Измерить скорость", "Главная", .60, .25)
+    h["tap_scroll"]("Измерить скорость", "Главная", .60, .25, max_scrolls=5)
     verify("УСЛОВИЯ СЕТИ ПО ДАННЫМ ANDROID")
     if any(n.attrib.get("text") == "Идёт тест" for n in h["nodes"]()):
         raise RuntimeError("The large-font shortcut must not start a speed test")

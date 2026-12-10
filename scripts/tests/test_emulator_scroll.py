@@ -36,6 +36,15 @@ class ScrollToActionTest(unittest.TestCase):
             audit.tap_scroll("action", "home", .60, .25)
         adb.assert_called_once_with("shell", "input", "swipe", "320", "768", "320", "320", "500")
 
+    def test_more_scrolls_can_be_requested_for_large_content(self):
+        screen = [node(text="home"), node(bounds="[0,0][640,1280]")]
+        missing = RuntimeError("UI element not found: action")
+        with patch.object(audit, "tap", side_effect=[missing, missing, missing, None]), \
+             patch.object(audit, "nodes", side_effect=lambda: iter(screen)), \
+             patch.object(audit, "adb") as adb, patch.object(audit.time, "sleep"):
+            audit.tap_scroll("action", "home", .60, .25, max_scrolls=5)
+        self.assertEqual(adb.call_count, 3)
+
     def test_missing_anchor_does_not_scroll(self):
         with patch.object(audit, "tap", side_effect=RuntimeError("UI element not found: action")), \
              patch.object(audit, "nodes", return_value=iter([node(text="other")])), \
