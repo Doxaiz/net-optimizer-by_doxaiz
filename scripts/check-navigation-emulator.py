@@ -48,6 +48,7 @@ try:
     try:
         # Android 12 may expose an ellipsized heading at 200% font size.
         h["wait_node"]("УСЛОВИЯ", attempts=20, prefix=True)
+        h["wait_node"]("Замеры: мобильная сеть", attempts=5)
     except RuntimeError:
         # Capture the actual failure state before restoring font scale in finally.
         visible = [(n.attrib.get("text"), n.attrib.get("bounds")) for n in h["nodes"]() if n.attrib.get("text")]

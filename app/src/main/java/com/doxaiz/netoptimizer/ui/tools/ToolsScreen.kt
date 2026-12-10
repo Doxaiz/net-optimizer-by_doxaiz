@@ -281,6 +281,7 @@ fun ToolsScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foregroun
         Spacer(Modifier.height(if (compactHeader) 4.dp else 14.dp))
         if (compactHeader) {
             Text("Инструменты", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+            Text("Замеры: мобильная сеть", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
             Text("ИНСТРУМЕНТЫ", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             Text("Диагностика сети", style = MaterialTheme.typography.headlineMedium)
