@@ -39,6 +39,16 @@ try:
     if any(n.attrib.get("text") == "Идёт тест" for n in h["nodes"]()):
         raise RuntimeError("The speed shortcut must not start a data-consuming test")
     tap("Главная")
+    # At 200% text, the shortcut can be below the initial viewport.
+    adb("shell", "settings", "put", "system", "font_scale", "2.0")
+    time.sleep(3)
+    h["tap_scroll"]("Измерить скорость", "Главная")
+    verify("УСЛОВИЯ СЕТИ ПО ДАННЫМ ANDROID")
+    if any(n.attrib.get("text") == "Идёт тест" for n in h["nodes"]()):
+        raise RuntimeError("The large-font shortcut must not start a speed test")
+    adb("shell", "settings", "delete", "system", "font_scale")
+    time.sleep(3)
+    tap("Главная")
     h["tap_scroll"]("Проверить связь", "Главная")
     verify("Мобильная сеть недоступна для замера. При VPN проверка не запускается.")
     for label, header in [("Инструменты", "Диагностика сети"),
@@ -58,5 +68,6 @@ try:
         raise RuntimeError("App fatal exception in AndroidRuntime: " + log[-3000:])
     print("Fresh onboarding, offline feedback, all tabs and return from background passed")
 finally:
+    adb("shell", "settings", "delete", "system", "font_scale", check=False)
     adb("shell", "svc", "data", "enable", check=False)
     adb("shell", "svc", "wifi", "enable", check=False)
