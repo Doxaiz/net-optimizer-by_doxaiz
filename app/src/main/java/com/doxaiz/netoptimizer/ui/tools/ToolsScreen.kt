@@ -25,6 +25,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
@@ -275,11 +276,16 @@ fun ToolsScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foregroun
         )
     }
 
+    val compactHeader = LocalDensity.current.fontScale >= 1.5f
     Column(modifier = modifier.fillMaxSize().padding(horizontal = 14.dp)) {
-        Spacer(Modifier.height(14.dp))
-        Text("ИНСТРУМЕНТЫ", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-        Text("Диагностика сети", style = MaterialTheme.typography.headlineMedium)
-        Text("Замеры выполняются только через мобильное подключение.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(if (compactHeader) 4.dp else 14.dp))
+        if (compactHeader) {
+            Text("Инструменты", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+        } else {
+            Text("ИНСТРУМЕНТЫ", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            Text("Диагностика сети", style = MaterialTheme.typography.headlineMedium)
+            Text("Замеры выполняются только через мобильное подключение.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         Row(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -291,7 +297,7 @@ fun ToolsScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foregroun
         if (!expert) TextButton(onClick = {
             expanded = !expanded
             if (!expanded && section != ToolsSection.SIGNAL && section != ToolsSection.TESTS) section = ToolsSection.SIGNAL
-        }) { Text(if (expanded) "Скрыть дополнительные инструменты" else "Показать дополнительные инструменты") }
+        }) { Text(if (compactHeader) { if (expanded) "Скрыть" else "Ещё" } else if (expanded) "Скрыть дополнительные инструменты" else "Показать дополнительные инструменты") }
         Spacer(Modifier.height(4.dp))
         LazyColumn(state = listState, modifier = Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             // Радар

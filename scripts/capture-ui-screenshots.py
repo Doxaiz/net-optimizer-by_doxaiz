@@ -97,6 +97,9 @@ try:
     tap("Трафик")
     time.sleep(3)
     shot("14-max-font-traffic")
+    tap("Инструменты")
+    time.sleep(3)
+    shot("17-max-font-tools")
 
     # A second viewport approximates one 720x1600 / 262-dpi phone variant.
     # This checks layout only, not the vendor firmware or a real Infinix modem.
