@@ -45,7 +45,14 @@ try:
     adb("shell", "settings", "put", "system", "font_scale", "2.0")
     time.sleep(3)
     h["tap_scroll"]("Измерить скорость", "Главная", .60, .25, max_scrolls=5)
-    h["wait_node"]("УСЛОВИЯ СЕТИ ПО ДАННЫМ ANDROID", attempts=20)
+    try:
+        # Android 12 may expose an ellipsized heading at 200% font size.
+        h["wait_node"]("УСЛОВИЯ", attempts=20, prefix=True)
+    except RuntimeError:
+        # Capture the actual failure state before restoring font scale in finally.
+        visible = [(n.attrib.get("text"), n.attrib.get("bounds")) for n in h["nodes"]() if n.attrib.get("text")]
+        print("::error::Large-font failure before cleanup: " + repr(visible)[:2000], flush=True)
+        raise
     if any(n.attrib.get("text") == "Идёт тест" for n in h["nodes"]()):
         raise RuntimeError("The large-font shortcut must not start a speed test")
     adb("shell", "settings", "delete", "system", "font_scale")

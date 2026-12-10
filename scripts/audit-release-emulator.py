@@ -46,10 +46,11 @@ def nodes():
     return ET.fromstring(raw).iter()
 
 
-def wait_node(label, attempts=8):
+def wait_node(label, attempts=8, prefix=False):
     for _ in range(attempts):
         for node in nodes():
-            if node.attrib.get("text") == label or node.attrib.get("content-desc") == label:
+            candidates = (node.attrib.get("text") or "", node.attrib.get("content-desc") or "")
+            if any(value.startswith(label) if prefix else value == label for value in candidates):
                 match = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.attrib.get("bounds", ""))
                 if match:
                     x1, y1, x2, y2 = map(int, match.groups())

@@ -63,6 +63,20 @@ class ScrollToActionTest(unittest.TestCase):
         self.assertEqual(adb.call_count, 2)
 
 
+class WaitForNodeTest(unittest.TestCase):
+    def test_prefix_accepts_ellipsized_heading_at_large_font(self):
+        screen = [node(text="УСЛОВИЯ СЕТИ…", bounds="[20,30][200,100]")]
+        with patch.object(audit, "nodes", return_value=iter(screen)):
+            self.assertEqual((110, 65), audit.wait_node("УСЛОВИЯ", attempts=1, prefix=True))
+
+    def test_exact_match_remains_default(self):
+        screen = [node(text="action more", bounds="[20,30][200,100]")]
+        with patch.object(audit, "nodes", return_value=iter(screen)), \
+             patch.object(audit, "alive"), patch.object(audit.time, "sleep"):
+            with self.assertRaisesRegex(RuntimeError, "UI element not found"):
+                audit.wait_node("action", attempts=1)
+
+
 class DialogScrollTest(unittest.TestCase):
     def test_scroll_starts_inside_dialog_content(self):
         row = node(text="pin", bounds="[100,400][500,460]")
