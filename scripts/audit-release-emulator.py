@@ -46,8 +46,8 @@ def nodes():
     return ET.fromstring(raw).iter()
 
 
-def wait_node(label):
-    for _ in range(8):
+def wait_node(label, attempts=8):
+    for _ in range(attempts):
         for node in nodes():
             if node.attrib.get("text") == label or node.attrib.get("content-desc") == label:
                 match = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.attrib.get("bounds", ""))

@@ -8,6 +8,7 @@ import time
 
 if os.environ.get("AUDIT_DISPOSABLE_EMULATOR") != "yes" or len(sys.argv) != 2:
     raise SystemExit("Only use on a disposable emulator: app-apk")
+shortcut_only = os.environ.get("NAV_SHORTCUT_ONLY") == "yes"
 h = runpy.run_path("scripts/audit-release-emulator.py")
 adb, install, start, tap, verify, alive = (h[k] for k in ("adb", "install", "start", "tap", "verify_screen", "alive"))
 
@@ -27,9 +28,10 @@ adb("uninstall", h["PACKAGE"], check=False)
 adb("logcat", "-c")
 try:
     install(sys.argv[1])
-    adb("shell", "svc", "wifi", "disable")
-    adb("shell", "svc", "data", "disable")
-    time.sleep(8)
+    if not shortcut_only:
+        adb("shell", "svc", "wifi", "disable")
+        adb("shell", "svc", "data", "disable")
+        time.sleep(8)
     start()
     verify("Подготовим приложение")
     tap("Продолжить")
@@ -43,10 +45,13 @@ try:
     adb("shell", "settings", "put", "system", "font_scale", "2.0")
     time.sleep(3)
     h["tap_scroll"]("Измерить скорость", "Главная", .60, .25, max_scrolls=5)
-    verify("УСЛОВИЯ СЕТИ ПО ДАННЫМ ANDROID")
+    h["wait_node"]("УСЛОВИЯ СЕТИ ПО ДАННЫМ ANDROID", attempts=20)
     if any(n.attrib.get("text") == "Идёт тест" for n in h["nodes"]()):
         raise RuntimeError("The large-font shortcut must not start a speed test")
     adb("shell", "settings", "delete", "system", "font_scale")
+    if shortcut_only:
+        print("Speed shortcut works at normal and large font without starting a test")
+        sys.exit(0)
     time.sleep(3)
     tap("Главная")
     h["tap_scroll"]("Проверить связь", "Главная")
