@@ -46,5 +46,22 @@ class ScrollToActionTest(unittest.TestCase):
         self.assertEqual(adb.call_count, 2)
 
 
+class DialogScrollTest(unittest.TestCase):
+    def test_scroll_starts_inside_dialog_content(self):
+        row = node(text="pin", bounds="[100,400][500,460]")
+        with patch.object(audit, "tap", side_effect=[RuntimeError("UI element not found: compare"), None]), \
+             patch.object(audit, "nodes", return_value=iter([row])), \
+             patch.object(audit, "adb") as adb, patch.object(audit.time, "sleep"):
+            audit.tap_dialog_scroll("compare", "pin")
+        adb.assert_called_once_with("shell", "input", "swipe", "300", "430", "300", "310", "500")
+
+    def test_missing_anchor_does_not_hide_failure(self):
+        with patch.object(audit, "tap", side_effect=RuntimeError("UI element not found: compare")), \
+             patch.object(audit, "nodes", return_value=iter([])), patch.object(audit, "adb") as adb:
+            with self.assertRaisesRegex(RuntimeError, "UI element not found"):
+                audit.tap_dialog_scroll("compare", "pin")
+        adb.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()

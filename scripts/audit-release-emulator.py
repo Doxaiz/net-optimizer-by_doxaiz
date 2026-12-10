@@ -90,6 +90,27 @@ def tap_scroll(label, anchor):
             time.sleep(1)
 
 
+def tap_dialog_scroll(label, anchor):
+    """Reveal a dialog action by scrolling from a visible row inside its content."""
+    for attempt in range(3):
+        try:
+            tap(label)
+            return
+        except RuntimeError as error:
+            if str(error) != "UI element not found: " + label or attempt == 2:
+                raise
+            row = next((n for n in nodes() if n.attrib.get("text") == anchor), None)
+            match = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", row.attrib.get("bounds", "")) if row is not None else None
+            if not match:
+                raise
+            x1, y1, x2, y2 = map(int, match.groups())
+            if x2 <= x1 or y2 <= y1:
+                raise
+            x, y = (x1 + x2) // 2, (y1 + y2) // 2
+            adb("shell", "input", "swipe", str(x), str(y), str(x), str(max(0, y - 120)), "500")
+            time.sleep(1)
+
+
 def verify_screen(label):
     wait_node(label)
     print("Screen visible:", label)

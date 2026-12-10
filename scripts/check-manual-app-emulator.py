@@ -23,6 +23,7 @@ def report_exception(kind, value, tb):
 sys.excepthook = report_exception
 h = runpy.run_path("scripts/audit-release-emulator.py")
 adb, install, start, tap, verify, nodes = (h[k] for k in ("adb", "install", "start", "tap", "verify_screen", "nodes"))
+tap_dialog_scroll = h["tap_dialog_scroll"]
 fixture = "com.doxaiz.netoptfixture"
 
 
@@ -176,7 +177,7 @@ try:
     if stopped() or restricted(uid):
         raise RuntimeError("Unpinning changed the fixture")
     # Even when an optional baseline cannot run, the user can change the setting.
-    tap("Сравнить задержку до и после")
+    tap_dialog_scroll("Сравнить задержку до и после", "Закрепить для быстрого доступа")
     tap("Настроить фон")
     wait_settings()
     verify("Network Fixture")
@@ -207,7 +208,7 @@ try:
     adb("shell", "svc", "data", "enable")
     time.sleep(8)
     choose_fixture()
-    tap("Сравнить задержку до и после")
+    tap_dialog_scroll("Сравнить задержку до и после", "Закрепить для быстрого доступа")
     tap("Настроить фон")
     wait_settings()
     verify("Network Fixture")

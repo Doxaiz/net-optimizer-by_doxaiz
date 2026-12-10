@@ -22,7 +22,7 @@ class TrafficHistorySearchTest {
 
     @Test fun backgroundRestrictionAdviceDistinguishesTheDataSaverException() {
         compose.setContent { ManualBackgroundDataAdvice() }
-        compose.onNodeWithText("В Android найдите «Фоновые данные», если доступны. «Неограниченный трафик» — исключение из экономии. Уведомления могут задержаться. «Остановить» завершает приложение.").assertIsDisplayed()
+        compose.onNodeWithText("Отключение «Фоновых данных» ограничивает фон. «Неограниченный трафик» — исключение из экономии. Уведомления могут задержаться. «Остановить» завершает приложение.").assertIsDisplayed()
     }
 
     @Test fun clearSearchRemainsUsableAtDoubleFontScale() {
