@@ -9,7 +9,9 @@ import org.junit.Test
 class HomeCheckSummaryTest {
     private val target = PingTarget("Яндекс", "yandex.ru", 443, "")
     private fun result(status: PingStatus, avg: Int = -1, attempts: Int = 0, successes: Int = 0) =
-        PingResult(target, avg, -1, -1, false, attempts, successes, status)
+        PingResult(target, avg, if (successes >= 2) 0 else -1,
+            if (attempts > 0 && successes in 0..attempts) ((attempts - successes).toLong() * 100 / attempts).toInt() else -1,
+            false, attempts, successes, status)
 
     @Test fun reportsMeasuredLatencyAndPartialSuccessHonestly() {
         val summary = homeCheckSummary(result(PingStatus.COMPLETED, 73, 6, 3))

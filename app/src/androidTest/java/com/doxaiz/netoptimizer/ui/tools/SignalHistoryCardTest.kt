@@ -20,7 +20,7 @@ class SignalHistoryCardTest {
 
     @Test fun missingOnlyPollStillShowsWhenPhoneWasChecked() {
         compose.setContent { SignalHistoryCard(listOf(SignalObservation(1_000, null, "4G")), 4_000) }
-        compose.onNodeWithText("Телефон не предоставил данные LTE или 5G.").assertIsDisplayed()
+        compose.onNodeWithText("Нет свежих данных LTE или 5G.").assertIsDisplayed()
         compose.onNodeWithText("Последний опрос: 3 с назад · нет данных").assertIsDisplayed()
     }
 

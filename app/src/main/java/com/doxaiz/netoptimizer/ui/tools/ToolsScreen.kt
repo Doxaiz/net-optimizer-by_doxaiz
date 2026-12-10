@@ -743,7 +743,7 @@ internal fun SignalHistoryCard(points: List<SignalObservation>, nowMs: Long) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("ДИНАМИКА СИГНАЛА", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (valid.isEmpty()) {
-                Text(if (latestLabel == null) "Ожидаем первый опрос." else "Телефон не предоставил данные LTE или 5G.", style = MaterialTheme.typography.bodyMedium)
+                Text(if (latestLabel == null) "Ожидаем первый опрос." else "Нет свежих данных LTE или 5G.", style = MaterialTheme.typography.bodyMedium)
                 if (latestLabel != null) {
                     Text(latestLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -773,7 +773,7 @@ internal fun SignalHistoryCard(points: List<SignalObservation>, nowMs: Long) {
                 }
                 Text("Прошлое ← → сейчас · сверху −30, снизу −160 дБм. Разрывы — нет данных, большой перерыв или смена 4G/5G. Сота или SIM могли меняться.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Text("До 2 минут опросов, только пока открыт раздел. Устаревшие данные скрыты; если их возраст неизвестен, свежесть не гарантирована. При выходе история очищается.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("До 2 минут опросов. Один замер модема может повторяться; при неизвестном возрасте свежесть не гарантирована. При выходе история очищается.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

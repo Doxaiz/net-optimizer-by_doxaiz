@@ -10,7 +10,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.doxaiz.netoptimizer.core.net.CellularNetwork
-import com.doxaiz.netoptimizer.core.net.PingStatus
+import com.doxaiz.netoptimizer.core.net.PingResultValidity
+import com.doxaiz.netoptimizer.core.net.validity
 import com.doxaiz.netoptimizer.core.net.PingTarget
 import com.doxaiz.netoptimizer.core.net.PingTester
 import com.doxaiz.netoptimizer.core.session.SessionNetworkGuard
@@ -109,7 +110,7 @@ internal class LoadOptimizationController(private val context: Context, private 
                 val (result, traffic) = measureWithTraffic(initial, pinnedTarget)
                 if (!valid(currentGuard, initial)) return@launch
                 val sample = result.asLoadSample(traffic)
-                if (result.status != PingStatus.COMPLETED || !LoadComparison.usable(sample)) {
+                if (result.validity() != PingResultValidity.MEASURED || !LoadComparison.usable(sample)) {
                     clear("Исходный замер не удался: нужно не менее 4 успешных TCP-подключений из 6, заряд не ниже 20% и стабильная мобильная сеть.")
                     return@launch
                 }
@@ -141,7 +142,7 @@ internal class LoadOptimizationController(private val context: Context, private 
                 val (result, traffic) = measureWithTraffic(initial, pinned)
                 if (!valid(currentGuard, initial)) return@launch
                 val sample = result.asLoadSample(traffic)
-                state = if (result.status == PingStatus.COMPLETED && LoadComparison.usable(sample)) {
+                state = if (result.validity() == PingResultValidity.MEASURED && LoadComparison.usable(sample)) {
                     state.copy(phase = LoadPhase.RESULT, after = sample, message = "")
                 } else {
                     state.copy(phase = LoadPhase.READY, after = null, message = "Повторный замер не удался: нужно не менее 4 успешных подключений из 6. Проверьте заряд и попробуйте ещё раз.")
