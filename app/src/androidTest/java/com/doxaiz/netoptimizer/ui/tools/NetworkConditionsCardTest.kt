@@ -6,6 +6,9 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.doxaiz.netoptimizer.core.net.LoadedLatency
+import com.doxaiz.netoptimizer.core.net.SpeedResult
+import com.doxaiz.netoptimizer.core.net.SpeedStatus
 import com.doxaiz.netoptimizer.core.net.NetworkConditions
 import androidx.compose.ui.test.performClick
 import org.junit.Assert.assertEquals
@@ -80,4 +83,24 @@ class NetworkConditionsCardTest {
         compose.setContent { NetworkConditionsCardForTest(usable.copy(downstreamKbps = 0, upstreamKbps = 0), onRefresh = {}) }
         compose.onNodeWithText("• Оценка полосы от Android недоступна: это не означает нулевую скорость.").assertIsDisplayed()
     }
+
+    @Test fun failedTransferDoesNotShowLoadedLatency() {
+        val latency = LoadedLatency(20, 140, 4, 4)
+        compose.setContent {
+            SpeedLatencyDetails(SpeedResult(null, 5.0, SpeedStatus.COMPLETED, latency, latency))
+        }
+        compose.onNodeWithText("ЗАДЕРЖКА ПРИ СКАЧИВАНИИ").assertDoesNotExist()
+        compose.onNodeWithText("ЗАДЕРЖКА ПРИ ОТДАЧЕ").assertIsDisplayed()
+        compose.onNodeWithText("20 → 140 мс · +120 мс").assertIsDisplayed()
+    }
+
+    @Test fun interruptedSpeedTestDoesNotShowLoadedLatency() {
+        val latency = LoadedLatency(20, 140, 4, 4)
+        compose.setContent {
+            SpeedLatencyDetails(SpeedResult(10.0, 5.0, SpeedStatus.NETWORK_CHANGED, latency, latency))
+        }
+        compose.onNodeWithText("ЗАДЕРЖКА ПРИ СКАЧИВАНИИ").assertDoesNotExist()
+        compose.onNodeWithText("ЗАДЕРЖКА ПРИ ОТДАЧЕ").assertDoesNotExist()
+    }
+
 }

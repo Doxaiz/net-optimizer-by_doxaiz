@@ -52,18 +52,24 @@ object SpeedDiagnostics {
         }
     }
 
-    /** Only a successful transfer with both valid medians can support a loaded-latency comparison. */
-    internal fun loadedLatencyAvailable(result: SpeedResult, direction: SpeedDirection): Boolean {
-        if (result.status != SpeedStatus.COMPLETED) return false
+    /** A failed transfer must not expose a latency series as if it ran under a valid load. */
+    internal fun latencyForDisplay(result: SpeedResult, direction: SpeedDirection): LoadedLatency? {
+        if (result.status != SpeedStatus.COMPLETED) return null
         val speed = when (direction) {
             SpeedDirection.DOWNLOAD -> result.downloadMbps
             SpeedDirection.UPLOAD -> result.uploadMbps
         }
-        val latency = when (direction) {
+        if (validSpeed(speed) == null) return null
+        return when (direction) {
             SpeedDirection.DOWNLOAD -> result.downloadLatency
             SpeedDirection.UPLOAD -> result.uploadLatency
-        } ?: return false
-        return validSpeed(speed) != null && latency.idleSuccesses >= 3 && latency.loadedSuccesses >= 3 &&
+        }
+    }
+
+    /** Only a successful transfer with both valid medians can support a loaded-latency comparison. */
+    internal fun loadedLatencyAvailable(result: SpeedResult, direction: SpeedDirection): Boolean {
+        val latency = latencyForDisplay(result, direction) ?: return false
+        return latency.idleSuccesses >= 3 && latency.loadedSuccesses >= 3 &&
             latency.idleMedianMs?.let { it >= 0 } == true && latency.loadedMedianMs?.let { it >= 0 } == true
     }
 

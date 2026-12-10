@@ -73,6 +73,18 @@ class SpeedDiagnosticsTest {
         assertFalse(SpeedDiagnostics.loadedLatencyAvailable(complete.copy(status = SpeedStatus.NETWORK_CHANGED), SpeedDirection.DOWNLOAD))
     }
 
+    @Test fun latencyDisplayRequiresACompletedTransferInItsOwnDirection() {
+        val latency = LoadedLatency(20, 40, 4, 2) // Keep a partial series visible, without a delta.
+        val complete = result(latency = latency).copy(uploadLatency = latency)
+        assertEquals(latency, SpeedDiagnostics.latencyForDisplay(complete, SpeedDirection.DOWNLOAD))
+        assertEquals(latency, SpeedDiagnostics.latencyForDisplay(complete, SpeedDirection.UPLOAD))
+        assertNull(SpeedDiagnostics.latencyForDisplay(complete.copy(downloadMbps = null), SpeedDirection.DOWNLOAD))
+        assertNull(SpeedDiagnostics.latencyForDisplay(complete.copy(uploadMbps = Double.NaN), SpeedDirection.UPLOAD))
+        assertNull(SpeedDiagnostics.latencyForDisplay(complete.copy(downloadMbps = 0.0), SpeedDirection.DOWNLOAD))
+        assertNull(SpeedDiagnostics.latencyForDisplay(complete.copy(status = SpeedStatus.NETWORK_CHANGED), SpeedDirection.DOWNLOAD))
+        assertFalse(SpeedDiagnostics.loadedLatencyAvailable(complete, SpeedDirection.DOWNLOAD))
+    }
+
     @Test fun statusReflectsBothDirectionsAndRejectsInvalidValues() {
         assertEquals(SpeedDisplayStatus.TESTING, SpeedDiagnostics.displayStatus(result(), true))
         assertEquals(SpeedDisplayStatus.NO_DATA, SpeedDiagnostics.displayStatus(null, false))

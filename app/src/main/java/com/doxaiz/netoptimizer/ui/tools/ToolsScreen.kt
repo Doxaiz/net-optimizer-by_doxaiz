@@ -503,12 +503,7 @@ fun ToolsScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foregroun
                             TextButton(onClick = { speedJob?.cancel() }) { Text("Остановить спидтест") }
                         }
                         if (speedCancelled && !speedTesting) Text("Спидтест остановлен.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        if (details) speed?.downloadLatency?.let { latency ->
-                            SpeedLoadedLatency("СКАЧИВАНИИ", "скачивании", latency)
-                        }
-                        if (details) speed?.uploadLatency?.let { latency ->
-                            SpeedLoadedLatency("ОТДАЧЕ", "отдаче", latency)
-                        }
+                        if (details) speed?.let { SpeedLatencyDetails(it) }
                         if (details) Text("TCP-соединения к 1.1.1.1:443 до и во время каждого обмена с Cloudflare. При отдаче учитывается запись в поток, не подтверждение доставки. Это не ICMP-пинг; короткий тест может не насытить канал, а другие приложения и маршруты влияют на результат. Это не диагноз буферблата.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         if (details) speed?.let { result -> SpeedHints(result) }
                         val before = previousSpeed
@@ -656,6 +651,16 @@ internal fun SignalMissingGuidance(freshness: SignalFreshnessStatus, hasPermissi
     Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (!hasPermission) {
         TextButton(onClick = onOpenSettings) { Text("Открыть настройки приложения") }
+    }
+}
+
+@Composable
+internal fun SpeedLatencyDetails(result: SpeedResult) {
+    SpeedDiagnostics.latencyForDisplay(result, SpeedDirection.DOWNLOAD)?.let { latency ->
+        SpeedLoadedLatency("СКАЧИВАНИИ", "скачивании", latency)
+    }
+    SpeedDiagnostics.latencyForDisplay(result, SpeedDirection.UPLOAD)?.let { latency ->
+        SpeedLoadedLatency("ОТДАЧЕ", "отдаче", latency)
     }
 }
 
