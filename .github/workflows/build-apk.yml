@@ -4,6 +4,11 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+    inputs:
+      publish_release:
+        description: Publish the verified 1.0.13 release (only after CI passes)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -37,7 +42,7 @@ jobs:
 
   signed-release:
     # Release signing requires configured secrets; normal push/PR checks do not.
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && !inputs.publish_release
     needs: debug
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -75,3 +80,11 @@ jobs:
           name: NetOptimizer-by-Doxaiz-release
           path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
+
+  publish-verified-release:
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_release
+    needs: debug
+    permissions:
+      contents: write
+    uses: ./.github/workflows/publish-release.yml
+    secrets: inherit
