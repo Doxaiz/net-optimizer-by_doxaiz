@@ -95,6 +95,7 @@ fun DoxaizNav(onThemeChange: (DoxaizThemeKind) -> Unit, interfaceMode: Interface
     var setupOpen by rememberSaveable { mutableStateOf(false) }
     var selected by rememberSaveable { mutableStateOf(0) }
     var optimizeRequested by rememberSaveable { mutableStateOf(false) }
+    var speedRequested by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val monitor = remember { SignalMonitor(context) }
@@ -182,7 +183,7 @@ fun DoxaizNav(onThemeChange: (DoxaizThemeKind) -> Unit, interfaceMode: Interface
                 tabs.forEachIndexed { index, tab ->
                     NavigationBarItem(
                         selected = selected == index,
-                        onClick = { optimizeRequested = false; selected = index },
+                        onClick = { optimizeRequested = false; speedRequested = false; selected = index },
                         icon = {
                             val measuring = index == 3 && session.state.phase == SessionPhase.RUNNING
                             BadgedBox(badge = { if (measuring) Badge() }) {
@@ -212,8 +213,9 @@ fun DoxaizNav(onThemeChange: (DoxaizThemeKind) -> Unit, interfaceMode: Interface
             label = "tabTransition"
         ) { tab ->
             when (tab) {
-                0 -> HomeScreen(modifier = Modifier.padding(padding), monitor = monitor, foregroundSinceMs = foregroundSince, nowMs = batteryClock, onOptimize = { optimizeRequested = true; selected = 2 }, expert = interfaceMode == InterfaceMode.EXPERT)
-                1 -> ToolsScreen(modifier = Modifier.padding(padding), monitor = monitor, foregroundSinceMs = foregroundSince, nowMs = batteryClock, expert = interfaceMode == InterfaceMode.EXPERT, onOpenSettings = { selected = 4 })
+                0 -> HomeScreen(modifier = Modifier.padding(padding), monitor = monitor, foregroundSinceMs = foregroundSince, nowMs = batteryClock, onOptimize = { optimizeRequested = true; selected = 2 }, onOpenSpeed = { speedRequested = true; selected = 1 }, expert = interfaceMode == InterfaceMode.EXPERT)
+                1 -> ToolsScreen(modifier = Modifier.padding(padding), monitor = monitor, foregroundSinceMs = foregroundSince, nowMs = batteryClock, expert = interfaceMode == InterfaceMode.EXPERT, onOpenSettings = { selected = 4 },
+                    speedRequested = speedRequested, onSpeedRequestConsumed = { speedRequested = false })
                 2 -> TrafficScreen(modifier = Modifier.padding(padding), expert = interfaceMode == InterfaceMode.EXPERT,
                     optimizationRequested = optimizeRequested, onRequestConsumed = { optimizeRequested = false })
                 3 -> SessionsScreen(

@@ -34,6 +34,11 @@ try:
     verify("Подготовим приложение")
     tap("Продолжить")
     verify("ГЛАВНАЯ")
+    h["tap_scroll"]("Измерить скорость", "Главная")
+    verify("УСЛОВИЯ СЕТИ ПО ДАННЫМ ANDROID")
+    if any(n.attrib.get("text") == "Идёт тест" for n in h["nodes"]()):
+        raise RuntimeError("The speed shortcut must not start a data-consuming test")
+    tap("Главная")
     h["tap_scroll"]("Проверить связь", "Главная")
     verify("Мобильная сеть недоступна для замера. При VPN проверка не запускается.")
     for label, header in [("Инструменты", "Диагностика сети"),

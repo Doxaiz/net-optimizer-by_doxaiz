@@ -99,13 +99,20 @@ private enum class ToolsSection(val label: String) {
 }
 
 @Composable
-fun ToolsScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foregroundSinceMs: Long?, nowMs: Long, expert: Boolean, onOpenSettings: () -> Unit) {
+fun ToolsScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foregroundSinceMs: Long?, nowMs: Long, expert: Boolean, onOpenSettings: () -> Unit,
+                speedRequested: Boolean = false, onSpeedRequestConsumed: () -> Unit = {}) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val rawSignal by monitor.state.collectAsState()
 
     var section by rememberSaveable { mutableStateOf(ToolsSection.SIGNAL) }
     var expanded by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(speedRequested) {
+        if (speedRequested) {
+            section = ToolsSection.TESTS
+            onSpeedRequestConsumed()
+        }
+    }
     val details = expert || expanded
     LaunchedEffect(details) {
         if (!details && section != ToolsSection.SIGNAL && section != ToolsSection.TESTS) section = ToolsSection.SIGNAL
