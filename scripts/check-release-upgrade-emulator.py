@@ -21,8 +21,9 @@ tap("Продолжить")
 verify("ГЛАВНАЯ")
 install(sys.argv[2], replace=True)
 info = adb("shell", "dumpsys", "package", package)
-if not re.search(r"versionCode=25\b", info):
-    raise RuntimeError("Updated package is not versionCode 25")
+expected_code = os.environ.get("EXPECTED_VERSION_CODE", "25")
+if not expected_code.isdigit() or not re.search(r"versionCode=" + re.escape(expected_code) + r"\b", info):
+    raise RuntimeError("Updated package has unexpected versionCode: " + expected_code)
 start()
 # Onboarding is persisted by the old APK and must not be shown again after updating.
 verify("ГЛАВНАЯ")

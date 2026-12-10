@@ -67,7 +67,7 @@ def tap(label):
     alive()
 
 
-def tap_scroll(label, anchor):
+def tap_scroll(label, anchor, start_fraction=.75, end_fraction=.45):
     """Find an action on a scrollable screen without treating a missing action as success."""
     for attempt in range(3):
         try:
@@ -85,8 +85,8 @@ def tap_scroll(label, anchor):
                 raise
             width, height = max(sizes, key=lambda size: size[0] * size[1])
             print("Action outside viewport; scrolling:", label, flush=True)
-            adb("shell", "input", "swipe", str(width // 2), str(int(height * .75)),
-                str(width // 2), str(int(height * .45)), "500")
+            adb("shell", "input", "swipe", str(width // 2), str(int(height * start_fraction)),
+                str(width // 2), str(int(height * end_fraction)), "500")
             time.sleep(1)
 
 

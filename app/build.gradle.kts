@@ -16,8 +16,8 @@ android {
         targetSdk = 34
         // Android forbids upgrading from the old public build (versionCode 11) to a lower code.
         // The user-facing release numbering can restart independently of this monotonic value.
-        versionCode = 25
-        versionName = "1.0.12"
+        versionCode = 26
+        versionName = "1.0.13"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
