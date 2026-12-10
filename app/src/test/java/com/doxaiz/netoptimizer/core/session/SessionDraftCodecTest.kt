@@ -42,4 +42,22 @@ class SessionDraftCodecTest {
         assertFalse(SessionDraftCodec.isValid(value.copy(progress = value.progress.copy(latencySum = Long.MAX_VALUE))))
         assertFalse(SessionDraftCodec.isValid(value.copy(progress = value.progress.copy(history = listOf(-4)))))
     }
+
+    @Test fun completeHistoryMustMatchSumAndMaximum() {
+        val original = SessionDraft(-2, 1, "Обычный", SessionProgress()
+            .addCompleted(10, 1, 1).addCompleted(20, 1, 1))
+        assertTrue(SessionDraftCodec.isValid(original))
+        assertFalse(SessionDraftCodec.isValid(original.copy(progress = original.progress.copy(latencySum = 31))))
+        assertFalse(SessionDraftCodec.isValid(original.copy(progress = original.progress.copy(maxLatency = 30))))
+    }
+
+    @Test fun truncatedHistoryAllowsOnlyFeasibleEarlierSamples() {
+        var progress = SessionProgress().addCompleted(100, 1, 1)
+        repeat(120) { progress = progress.addCompleted(10, 1, 1) }
+        val value = SessionDraft(-2, 1, "Обычный", progress)
+        assertEquals(value, SessionDraftCodec.decode(SessionDraftCodec.encode(value)))
+        assertFalse(SessionDraftCodec.isValid(value.copy(progress = progress.copy(latencySum = 1299))))
+        assertFalse(SessionDraftCodec.isValid(value.copy(progress = progress.copy(latencySum = 1301))))
+    }
+
 }

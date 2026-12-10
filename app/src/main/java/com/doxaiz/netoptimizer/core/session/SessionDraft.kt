@@ -62,7 +62,16 @@ object SessionDraftCodec {
         if (p.segmentStartMs != null || p.elapsedMs < 0 || p.sampleCount < 0 || p.latencySum < 0 || p.attempts < 0 || p.attempts > Long.MAX_VALUE / 100 || p.failures !in 0..p.attempts) return false
         if (p.history.size != minOf(p.sampleCount, 120) || p.history.any { it < 0 } || p.attempts - p.failures < p.sampleCount.toLong()) return false
         if (p.sampleCount == 0) return p.latencySum == 0L && p.maxLatency == -1
-        if (p.maxLatency < 0 || p.history.any { it > p.maxLatency } || p.latencySum < p.maxLatency || p.latencySum < p.history.sumOf { it.toLong() } || p.latencySum > p.sampleCount.toLong() * p.maxLatency) return false
+        if (p.maxLatency < 0 || p.history.any { it > p.maxLatency }) return false
+        // The saved tail is exact. Only samples older than that tail may explain
+        // a difference in sum or a maximum not present in the visible history.
+        val tailSum = p.history.sumOf { it.toLong() }
+        val olderCount = p.sampleCount - p.history.size
+        if (p.latencySum < tailSum) return false
+        val olderSum = p.latencySum - tailSum
+        if (olderSum > olderCount.toLong() * p.maxLatency) return false
+        val tailMax = p.history.maxOrNull() ?: return false
+        if (tailMax < p.maxLatency && (olderCount == 0 || olderSum < p.maxLatency)) return false
         return true
     }
 }
