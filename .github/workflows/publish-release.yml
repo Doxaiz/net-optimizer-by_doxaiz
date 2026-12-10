@@ -32,8 +32,8 @@ jobs:
             exit 1
           fi
           mkdir -p "$RUNNER_TEMP/previous"
-          gh release download v1.0.12 --pattern app-release.apk --dir "$RUNNER_TEMP/previous"
-          echo '378c3a56e75462e9b60ef0ececa31f3d2ef7387b1750017256b441aea31f6d45  '"$RUNNER_TEMP/previous/app-release.apk" | sha256sum --check
+          gh release download v1.0.12 --pattern app-release.apk --dir "$RUNNER_TEMP/previous" || { echo '::error::Could not download the previous release APK.'; exit 1; }
+          echo '378c3a56e75462e9b60ef0ececa31f3d2ef7387b1750017256b441aea31d6d45  '"$RUNNER_TEMP/previous/app-release.apk" | sha256sum --check || { echo '::error::The previous APK does not match the recorded SHA-256.'; exit 1; }
       - name: Build and verify signed APK
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
