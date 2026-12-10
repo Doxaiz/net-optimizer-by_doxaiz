@@ -215,7 +215,12 @@ class TrafficMonitor(private val context: Context) {
                     telecom.defaultDialerPackage
                 },
                 sms = { android.provider.Telephony.Sms.getDefaultSmsPackage(context) },
-                launcher = { pm.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName }
+                homeCandidates = {
+                    // resolveActivity may return Android's chooser when no default HOME is set.
+                    @Suppress("DEPRECATION")
+                    pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY)
+                        .map { it.activityInfo?.packageName ?: error("HOME candidate unavailable") }
+                }
             ) ?: return@withContext false
             val protected = protectedByUser() + protectedPackages + roles
             StopPolicy.eligible(target, Process.myUid(), info.uid, packages,

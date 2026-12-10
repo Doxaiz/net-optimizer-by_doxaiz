@@ -27,14 +27,24 @@ class BatchStopTest {
     }
 
     @Test fun roleLookupFailureNeverRemovesProtection() {
-        assertEquals(setOf("dialer", "home"), protectedRolePackages({ "dialer" }, { null }, { "home" }))
-        assertNull(protectedRolePackages({ throw SecurityException() }, { "sms" }, { "home" }))
-        assertNull(protectedRolePackages({ "dialer" }, { throw IllegalStateException() }, { "home" }))
+        assertEquals(setOf("dialer", "home", "alternate.home"),
+            protectedRolePackages({ "dialer" }, { null }, { listOf("home", "alternate.home") }))
+        assertNull(protectedRolePackages({ "dialer" }, { "sms" }, { emptyList() }))
+        assertNull(protectedRolePackages({ "dialer" }, { "sms" }, { listOf("home", "") }))
+        assertNull(protectedRolePackages({ "" }, { null }, { listOf("home") }))
+        assertNull(protectedRolePackages({ throw SecurityException() }, { "sms" }, { listOf("home") }))
+        assertNull(protectedRolePackages({ "dialer" }, { throw IllegalStateException() }, { listOf("home") }))
         assertNull(protectedRolePackages({ "dialer" }, { "sms" }, { throw SecurityException() }))
         try {
-            protectedRolePackages({ throw CancellationException() }, { null }, { null })
+            protectedRolePackages({ throw CancellationException() }, { null }, { listOf("home") })
             fail("Expected cancellation")
         } catch (_: CancellationException) { }
+    }
+
+    @Test fun everyHomeCandidateIsExcludedEvenWithoutDefaultLauncher() {
+        val roles = protectedRolePackages({ null }, { null }, { listOf("org.example.app", "other.launcher") })!!
+        assertFalse(StopPolicy.eligible(target, 10001, 10123, listOf(target.packageName), false, roles))
+        assertTrue(StopPolicy.eligible(target, 10001, 10123, listOf(target.packageName), false, roles - target.packageName))
     }
 
     @Test fun checksEveryTargetAndDoesNotSendForProtectedTargets() = runBlocking {

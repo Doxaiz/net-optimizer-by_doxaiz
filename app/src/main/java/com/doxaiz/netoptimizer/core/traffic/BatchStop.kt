@@ -18,11 +18,17 @@ internal object StopPolicy {
             !system && target.packageName !in protected
 }
 
-/** A failed system role lookup is not evidence that there is no protected app. */
+/** A failed system role lookup is not evidence that there is no protected app.
+ * A HOME resolver may be a chooser rather than the real launcher: protect all candidates. */
 internal fun protectedRolePackages(
-    dialer: () -> String?, sms: () -> String?, launcher: () -> String?
+    dialer: () -> String?, sms: () -> String?, homeCandidates: () -> List<String>
 ): Set<String>? = try {
-    listOfNotNull(dialer(), sms(), launcher()).toSet()
+    val homes = homeCandidates()
+    if (homes.isEmpty() || homes.any { it.isBlank() }) null
+    else {
+        val defaults = listOfNotNull(dialer(), sms())
+        if (defaults.any { it.isBlank() }) null else (defaults + homes).toSet()
+    }
 } catch (e: kotlinx.coroutines.CancellationException) {
     throw e
 } catch (_: Exception) {
