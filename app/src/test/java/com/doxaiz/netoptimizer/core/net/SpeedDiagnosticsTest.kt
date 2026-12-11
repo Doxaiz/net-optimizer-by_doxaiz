@@ -5,7 +5,7 @@ import org.junit.Test
 
 class SpeedDiagnosticsTest {
     private fun result(down: Double? = 10.0, up: Double? = 5.0, latency: LoadedLatency? = null) =
-        SpeedResult(down, up, SpeedStatus.COMPLETED, latency, networkHandle = 42, completedAtElapsedMs = 1_000)
+        SpeedResult(down, up, SpeedStatus.COMPLETED, latency, networkHandle = 42, completedAtElapsedMs = 1_000, mode = SpeedTestMode.FULL)
 
     @Test fun interruptedTestsNeverProduceDiagnosticHintsOrComparison() {
         for (status in listOf(SpeedStatus.LOW_BATTERY, SpeedStatus.NETWORK_CHANGED, SpeedStatus.NO_CELLULAR)) {
@@ -124,6 +124,16 @@ class SpeedDiagnosticsTest {
         assertEquals(SpeedComparisonStatus.INVALID_TIME, SpeedDiagnostics.comparisonStatus(first.copy(completedAtElapsedMs = -1), second, 2_000))
         assertNull(SpeedDiagnostics.difference(first, second.copy(networkHandle = 77), 2_000))
         assertNull(SpeedDiagnostics.difference(first, second, 601_000))
+    }
+
+    @Test fun differentOrUnknownModesAreNeverCompared() {
+        val full = result()
+        val economy = full.copy(mode = SpeedTestMode.ECONOMY, completedAtElapsedMs = 2_000)
+        assertEquals(SpeedComparisonStatus.DIFFERENT_MODE, SpeedDiagnostics.comparisonStatus(full, economy, 2_000))
+        assertNull(SpeedDiagnostics.difference(full, economy, 2_000))
+        assertNull(SpeedDiagnostics.difference(economy.copy(completedAtElapsedMs = 1_000), full.copy(completedAtElapsedMs = 2_000), 2_000))
+        assertEquals(SpeedComparisonStatus.MISSING_METADATA, SpeedDiagnostics.comparisonStatus(full, economy.copy(mode = null), 2_000))
+        assertEquals(SpeedComparisonStatus.READY, SpeedDiagnostics.comparisonStatus(full, full.copy(completedAtElapsedMs = 2_000), 2_000))
     }
 
     @Test fun comparesOnlyPresentDirectionsAndKeepsDirection() {

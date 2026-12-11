@@ -69,6 +69,7 @@ import com.doxaiz.netoptimizer.core.net.PingTester
 import com.doxaiz.netoptimizer.core.net.SpeedResult
 import com.doxaiz.netoptimizer.core.net.SpeedTester
 import com.doxaiz.netoptimizer.core.net.SpeedStatus
+import com.doxaiz.netoptimizer.core.net.SpeedTestMode
 import com.doxaiz.netoptimizer.core.net.SpeedDirection
 import com.doxaiz.netoptimizer.core.net.BatteryHealth
 import com.doxaiz.netoptimizer.core.net.SpeedDiagnostics
@@ -148,6 +149,7 @@ fun ToolsScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foregroun
     var speedError by remember { mutableStateOf(false) }
     var speedCancelled by remember { mutableStateOf(false) }
     var speedJob by remember { mutableStateOf<Job?>(null) }
+    var speedMode by rememberSaveable { mutableStateOf(SpeedTestMode.ECONOMY) }
     var speedComparisonClock by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
     var speedResultClock by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
     var speedCurrentNetwork by remember { mutableStateOf<Long?>(null) }
@@ -452,6 +454,7 @@ fun ToolsScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foregroun
                                 SpeedStatus.COMPLETED -> if (displayStatus != SpeedDisplayStatus.COMPLETE) "Не все замеры удались: сервер недоступен, ответ неполный или истекло время." else "Скорость зависит от сервера, сигнала и загрузки сети."
                             }
                             Text(message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            result.mode?.let { Text("Режим замера: ${it.label.lowercase()}.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                             if (result.status == SpeedStatus.COMPLETED && listOf(result.downloadMbps, result.uploadMbps).any { it != null && it.isFinite() && it > 0.0 }) {
                                 val age = SpeedDiagnostics.resultAgeSeconds(result, maxOf(speedResultClock, SystemClock.elapsedRealtime()))
                                 val ageText = when {
@@ -466,10 +469,14 @@ fun ToolsScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foregroun
                             }
                         }
                         if (speedError) Text("Не удалось выполнить тест. Попробуйте позже.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                        Text(if (details) "Сервер Cloudflare: до 10 МБ скачивания и 5 МБ отдачи плюс служебный трафик. Тест расходует мобильный интернет; соединение и ответ сервера входят во время замера. При сворачивании тест отменяется." else "До 15 МБ данных плюс служебный трафик. Тест останавливается при сворачивании.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        SpeedModeSelector(speedMode, enabled = !speedTesting, onSelect = { speedMode = it })
+                        Text("До ${speedMode.payloadMegabytes} МБ плюс служебный трафик. При сворачивании тест останавливается.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (speedMode == SpeedTestMode.ECONOMY) Text("Короткий тест может быть менее точным, особенно на быстрой сети.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (details) Text("Cloudflare: ↓ ${speedMode.downloadBytes / 1_000_000} МБ · ↑ ${speedMode.uploadBytes / 1_000_000} МБ. Время соединения и ответа сервера входит в результат.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(Modifier.height(8.dp))
                         Button(
                             onClick = {
+                                val chosenMode = speedMode
                                 speedTesting = true
                                 speed?.takeIf { result ->
                                     result.status == SpeedStatus.COMPLETED &&
@@ -480,7 +487,7 @@ fun ToolsScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foregroun
                                 speedCancelled = false
                                 speedJob = scope.launch {
                                     try {
-                                        speed = speedTester.test()
+                                        speed = speedTester.test(chosenMode)
                                     } catch (e: CancellationException) {
                                         speedCancelled = true
                                         throw e
@@ -681,6 +688,18 @@ private fun SpeedLoadedLatency(title: String, phase: String, latency: LoadedLate
     }
 }
 
+/** A selection alone must never start a transfer. */
+@Composable
+internal fun SpeedModeSelector(mode: SpeedTestMode, enabled: Boolean, onSelect: (SpeedTestMode) -> Unit) {
+    Text("Режим теста", style = MaterialTheme.typography.labelMedium)
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        SpeedTestMode.entries.forEach { option ->
+            FilterChip(selected = mode == option, onClick = { onSelect(option) }, enabled = enabled,
+                label = { Text("${option.label} · до ${option.payloadMegabytes} МБ") })
+        }
+    }
+}
+
 @Composable
 private fun SpeedHints(result: SpeedResult) {
     val hints = SpeedDiagnostics.hints(result)
@@ -711,11 +730,14 @@ private fun SpeedHints(result: SpeedResult) {
 }
 
 @Composable
-private fun SpeedComparison(first: SpeedResult, second: SpeedResult, nowElapsedMs: Long, onClear: () -> Unit) {
+internal fun SpeedComparison(first: SpeedResult, second: SpeedResult, nowElapsedMs: Long, onClear: () -> Unit) {
     val status = SpeedDiagnostics.comparisonStatus(first, second, nowElapsedMs)
     val delta = SpeedDiagnostics.difference(first, second, nowElapsedMs)
     Spacer(Modifier.height(8.dp))
     Text("ДВА ЗАМЕРА", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+    val firstMode = first.mode?.label ?: "неизвестен"
+    val secondMode = second.mode?.label ?: "неизвестен"
+    Text("Режимы: $firstMode → $secondMode", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     fun formatted(value: Double?) = SpeedValueFormat.mbps(value) ?: "—"
     fun change(value: Double?) = SpeedValueFormat.difference(value)
     val firstComplete = first.takeIf { it.status == SpeedStatus.COMPLETED }
@@ -725,13 +747,14 @@ private fun SpeedComparison(first: SpeedResult, second: SpeedResult, nowElapsedM
     val reason = when (status) {
         SpeedComparisonStatus.READY -> if (delta == null) "Нет общего успешно измеренного направления." else null
         SpeedComparisonStatus.INCOMPLETE -> "Один из тестов прерван; разницу не показываем."
-        SpeedComparisonStatus.MISSING_METADATA -> "Нет данных о сети или времени; разницу не показываем."
+        SpeedComparisonStatus.MISSING_METADATA -> "Нет данных о сети, времени или режиме; разницу не показываем."
         SpeedComparisonStatus.DIFFERENT_NETWORK -> "Замеры выполнены в разных мобильных сетях; разницу не показываем."
+        SpeedComparisonStatus.DIFFERENT_MODE -> "Режимы замеров различаются; разницу не показываем."
         SpeedComparisonStatus.EXPIRED -> "Первому замеру не менее 10 минут; разницу не показываем."
         SpeedComparisonStatus.INVALID_TIME -> "Порядок времени замеров недостоверен; разницу не показываем."
     }
     if (reason != null) Text(reason, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    Text("Сравнение доступно менее 10 минут после первого замера при совпадении сети. Это не гарантирует непрерывность связи или одинаковые условия между запусками и не доказывает причину изменения.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text("Сравнение доступно менее 10 минут после первого замера при совпадении сети и режима. Это не гарантирует непрерывность связи или одинаковые условия между запусками и не доказывает причину изменения.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     TextButton(onClick = onClear) { Text("Скрыть сравнение") }
 }
 

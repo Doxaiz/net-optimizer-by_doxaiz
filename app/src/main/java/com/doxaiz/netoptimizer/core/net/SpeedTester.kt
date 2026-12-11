@@ -21,7 +21,7 @@ import kotlin.coroutines.resume
 
 /** Foreground-only, bounded transfers to Cloudflare, bound to the original cellular network. */
 class SpeedTester(private val context: Context) {
-    suspend fun test(): SpeedResult = suspendCancellableCoroutine { continuation ->
+    suspend fun test(mode: SpeedTestMode = SpeedTestMode.ECONOMY): SpeedResult = suspendCancellableCoroutine { continuation ->
         val cancelled = AtomicBoolean(false)
         val connection = AtomicReference<HttpURLConnection?>(null)
         val probeSocket = AtomicReference<Socket?>(null)
@@ -66,7 +66,7 @@ class SpeedTester(private val context: Context) {
                         batteryOk = { CellularNetwork.batteryOk(context) },
                         cancelled = { cancelled.get() },
                         transfer = { direction, check ->
-                            transfer(requireNotNull(network), direction, connection, probeSocket, cancelled, check,
+                            transfer(requireNotNull(network), direction, mode, connection, probeSocket, cancelled, check,
                                 if (direction == SpeedDirection.DOWNLOAD) downloadLatency else uploadLatency, canProbe)
                         }
                     )
@@ -77,7 +77,8 @@ class SpeedTester(private val context: Context) {
                     downloadLatency = downloadLatency.get().takeIf { result.downloadMbps != null },
                     uploadLatency = uploadLatency.get().takeIf { result.uploadMbps != null },
                     networkHandle = network?.networkHandle,
-                    completedAtElapsedMs = SystemClock.elapsedRealtime()
+                    completedAtElapsedMs = SystemClock.elapsedRealtime(),
+                    mode = mode
                 ) else result
                 if (continuation.isActive) continuation.resume(completed)
             } catch (e: CancellationException) {
@@ -92,6 +93,7 @@ class SpeedTester(private val context: Context) {
     private fun transfer(
         network: Network,
         direction: SpeedDirection,
+        mode: SpeedTestMode,
         current: AtomicReference<HttpURLConnection?>,
         probeSocket: AtomicReference<Socket?>,
         cancelled: AtomicBoolean,
@@ -102,7 +104,7 @@ class SpeedTester(private val context: Context) {
         val probe = if (canProbe.get())
             DownloadLatencyProbe(cancelled, check, { tcpConnect(network, probeSocket, cancelled) }) else null
         probe?.measureIdle()
-        val count = if (direction == SpeedDirection.DOWNLOAD) DOWNLOAD_BYTES else UPLOAD_BYTES
+        val count = mode.bytesFor(direction)
         val url = if (direction == SpeedDirection.DOWNLOAD)
             "https://speed.cloudflare.com/__down?bytes=$count" else "https://speed.cloudflare.com/__up"
         val conn = network.openConnection(URL(url)) as HttpURLConnection
@@ -195,8 +197,6 @@ class SpeedTester(private val context: Context) {
     }
 
     companion object {
-        const val DOWNLOAD_BYTES = 10_000_000
-        const val UPLOAD_BYTES = 5_000_000
         private const val MAX_TRANSFER_NANOS = 45_000_000_000L
     }
 }

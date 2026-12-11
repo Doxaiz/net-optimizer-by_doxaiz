@@ -1127,7 +1127,7 @@ private fun LoadOptimizationCard(
             if (details) {
                 Text("TCP-задержка до выбранного адреса — не скорость и не пинг игры.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("Шесть TCP-подключений к одному IP с паузой 1 секунда между попытками; требуется минимум четыре ответа. Даже такая короткая серия не отражает все будущие изменения сети. При USB-модеме проверьте загрузки на ПК. Остановка приложений доступна ниже после подтверждения и влияет на всё приложение.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("Для сравнения скорости используйте два спидтеста в Инструменты → Замеры (до 15 МБ каждый). При сворачивании текущий замер отменяется; разница доступна менее 10 минут после первого замера, если сеть совпадает. Это не гарантирует непрерывность связи между замерами.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Для сравнения скорости используйте два спидтеста в Инструменты → Замеры (экономный до 3 МБ или полный до 15 МБ плюс служебный трафик). При сворачивании текущий замер отменяется; разница доступна менее 10 минут после первого замера, если сеть и режим совпадают. Это не гарантирует непрерывность связи между замерами.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

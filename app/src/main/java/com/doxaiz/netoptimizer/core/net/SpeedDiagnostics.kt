@@ -5,7 +5,7 @@ enum class SpeedHint { INCOMPLETE, SLOW_DOWNLOAD, SLOW_UPLOAD, HIGH_IDLE_TCP, LO
 
 data class SpeedDifference(val downloadMbps: Double?, val uploadMbps: Double?)
 
-enum class SpeedComparisonStatus { READY, INCOMPLETE, MISSING_METADATA, DIFFERENT_NETWORK, EXPIRED, INVALID_TIME }
+enum class SpeedComparisonStatus { READY, INCOMPLETE, MISSING_METADATA, DIFFERENT_NETWORK, DIFFERENT_MODE, EXPIRED, INVALID_TIME }
 
 internal enum class SpeedResultNetwork { SAME, DIFFERENT_OR_UNAVAILABLE, UNKNOWN }
 internal enum class SpeedDisplayStatus { TESTING, COMPLETE, PARTIAL, NO_DATA }
@@ -33,8 +33,11 @@ object SpeedDiagnostics {
         val secondNetwork = second.networkHandle ?: return SpeedComparisonStatus.MISSING_METADATA
         val firstTime = first.completedAtElapsedMs ?: return SpeedComparisonStatus.MISSING_METADATA
         val secondTime = second.completedAtElapsedMs ?: return SpeedComparisonStatus.MISSING_METADATA
+        val firstMode = first.mode ?: return SpeedComparisonStatus.MISSING_METADATA
+        val secondMode = second.mode ?: return SpeedComparisonStatus.MISSING_METADATA
         if (firstTime < 0 || secondTime < firstTime || nowElapsedMs < secondTime) return SpeedComparisonStatus.INVALID_TIME
         if (firstNetwork != secondNetwork) return SpeedComparisonStatus.DIFFERENT_NETWORK
+        if (firstMode != secondMode) return SpeedComparisonStatus.DIFFERENT_MODE
         if (nowElapsedMs - firstTime >= COMPARISON_WINDOW_MS) return SpeedComparisonStatus.EXPIRED
         return SpeedComparisonStatus.READY
     }

@@ -9,7 +9,8 @@ data class SpeedResult(
     val uploadLatency: LoadedLatency? = null,
     // Local, ephemeral metadata; never written to history or sent to a server.
     val networkHandle: Long? = null,
-    val completedAtElapsedMs: Long? = null
+    val completedAtElapsedMs: Long? = null,
+    val mode: SpeedTestMode? = null
 )
 enum class SpeedStatus { COMPLETED, NO_CELLULAR, NETWORK_CHANGED, LOW_BATTERY }
 enum class SpeedDirection { DOWNLOAD, UPLOAD }

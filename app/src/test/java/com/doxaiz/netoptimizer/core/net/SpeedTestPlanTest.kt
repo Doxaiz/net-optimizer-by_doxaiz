@@ -12,6 +12,15 @@ class SpeedTestPlanTest {
         assertNull(SpeedTestPlan.mbps(1, 0))
     }
 
+    @Test fun payloadLimitsMatchTheDisplayedMobileDataBudgets() {
+        assertEquals(2_000_000, SpeedTestMode.ECONOMY.bytesFor(SpeedDirection.DOWNLOAD))
+        assertEquals(1_000_000, SpeedTestMode.ECONOMY.bytesFor(SpeedDirection.UPLOAD))
+        assertEquals(3, SpeedTestMode.ECONOMY.payloadMegabytes)
+        assertEquals(10_000_000, SpeedTestMode.FULL.bytesFor(SpeedDirection.DOWNLOAD))
+        assertEquals(5_000_000, SpeedTestMode.FULL.bytesFor(SpeedDirection.UPLOAD))
+        assertEquals(15, SpeedTestMode.FULL.payloadMegabytes)
+    }
+
     @Test fun networkIsRequiredBeforeAnyTransfer() {
         var calls = 0
         val result = SpeedTestPlan.run(false, { true }, { true }, { false }) { _, _ -> calls++; 1.0 }
