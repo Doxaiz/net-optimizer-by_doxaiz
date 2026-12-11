@@ -100,6 +100,11 @@ try:
     tap("Инструменты")
     time.sleep(3)
     shot("17-max-font-tools")
+    tap("Замеры")
+    time.sleep(2)
+    adb("shell", "input", "swipe", "540", "1650", "540", "750", "900")
+    time.sleep(2)
+    shot("18-max-font-speed")
 
     # A second viewport approximates one 720x1600 / 262-dpi phone variant.
     # This checks layout only, not the vendor firmware or a real Infinix modem.
@@ -113,6 +118,11 @@ try:
     tap("Трафик")
     time.sleep(3)
     shot("16-720p-traffic")
+    tap("Инструменты")
+    tap("Замеры")
+    adb("shell", "input", "swipe", "360", "1200", "360", "600", "900")
+    time.sleep(2)
+    shot("19-720p-speed")
 finally:
     adb("shell", "settings", "delete", "system", "font_scale", check=False)
     adb("shell", "wm", "size", "reset", check=False)

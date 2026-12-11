@@ -1,12 +1,16 @@
 package com.doxaiz.netoptimizer.ui.tools
 
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.doxaiz.netoptimizer.core.net.SpeedResult
 import com.doxaiz.netoptimizer.core.net.SpeedStatus
@@ -27,6 +31,17 @@ class SpeedModeSelectorTest {
         compose.onNodeWithText("Экономный · до 3 МБ").assertIsDisplayed().assertIsSelected()
         compose.onNodeWithText("Полный · до 15 МБ").performClick().assertIsSelected()
         compose.runOnIdle { assertEquals(SpeedTestMode.FULL, selected.value); assertEquals(1, changes) }
+    }
+
+    @Test fun fullModeIsReachableAtLargeFont() {
+        val selected = mutableStateOf(SpeedTestMode.ECONOMY)
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(1f, 2f)) {
+                SpeedModeSelector(selected.value, true) { selected.value = it }
+            }
+        }
+        compose.onNodeWithText("Полный · до 15 МБ").performScrollTo().assertIsDisplayed().performClick()
+        compose.runOnIdle { assertEquals(SpeedTestMode.FULL, selected.value) }
     }
 
     @Test fun modeCannotChangeDuringAnActiveTest() {
