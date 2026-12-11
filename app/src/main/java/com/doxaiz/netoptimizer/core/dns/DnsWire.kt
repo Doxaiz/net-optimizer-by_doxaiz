@@ -32,10 +32,13 @@ internal object DnsWire {
         fun u16(i: Int) = (u8(i) shl 8) or u8(i + 1)
         if (data[0] != query[0] || data[1] != query[1] || (u8(2) and 0xfa) != 0x80 ||
             (u8(3) and 0x4f) != 0 || u16(4) != 1 || u16(6) == 0) return false
-        // Accept only the exact uncompressed question we sent (including A/IN).
-        if ((12 until query.size).any { data[it] != query[it] }) return false
+        // DNS names are case-insensitive. Some resolvers change the case of the echoed
+        // question, so compare decoded labels while still requiring the same A/IN type.
+        val expectedQuestion = readName(query, query.size, 12) ?: return false
         val question = readName(data, size, 12) ?: return false
-        if (question.end + 4 != query.size) return false
+        if (expectedQuestion.end + 4 != query.size || question.end != expectedQuestion.end ||
+            question.labels != expectedQuestion.labels ||
+            (0 until 4).any { data[question.end + it] != query[expectedQuestion.end + it] }) return false
         val answers = u16(6)
         val total = answers + u16(8) + u16(10)
         // Even a root-name RR needs 11 bytes; avoids loops over implausible counts.

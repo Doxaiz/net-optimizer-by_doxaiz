@@ -31,6 +31,20 @@ class DnsWireTest {
         assertTrue(isValid(query, response(query, listOf(record(name("EXAMPLE.COM"), 1, ip)))))
     }
 
+    @Test fun acceptsCaseChangesInQuestionButNotAnotherNameOrType() {
+        val query = DnsWire.query()
+        val packet = response(query, listOf(record(questionName, 1, ip)))
+        val changedCase = packet.copyOf().also {
+            // example.com in the question, not its label lengths or A/IN fields.
+            it[13] = 'E'.code.toByte()
+            it[21] = 'C'.code.toByte()
+        }
+        assertTrue(isValid(query, changedCase))
+        assertFalse(isValid(query, changedCase.copyOf().also { it[14] = 'z'.code.toByte() }))
+        assertFalse(isValid(query, changedCase.copyOf().also { it[query.size - 3] = 28 }))
+        assertFalse(isValid(query, changedCase.copyOf().also { it[query.size - 1] = 3 }))
+    }
+
     @Test fun rejectsBadTransactionsTruncationAndLyingHeaders() {
         val query = DnsWire.query()
         val ok = response(query, listOf(record(questionName, 1, ip)))
@@ -80,6 +94,37 @@ class DnsWireTest {
         assertFalse(isValid(query, response(query, listOf(first, record(questionName, 5, name("other.test")), record(name("target.test"), 1, ip)))))
         assertFalse(isValid(query, response(query, listOf(first, record(questionName, 1, ip)))))
         assertFalse(isValid(query, response(query, listOf(record(questionName, 5, name("target.test") + byteArrayOf(0)), record(name("target.test"), 1, ip)))))
+    }
+
+    @Test fun caseVariationsDoNotChangeTheDnsAnswer() {
+        val query = DnsWire.query()
+        val packet = response(query, listOf(record(questionName, 1, ip)))
+        val characters = (13..19).toList() + (21..23).toList()
+        repeat(1 shl characters.size) { mask ->
+            val variation = packet.copyOf()
+            characters.forEachIndexed { index, position ->
+                if ((mask and (1 shl index)) != 0) {
+                    variation[position] = (variation[position].toInt() - 32).toByte()
+                }
+            }
+            assertTrue("case mask $mask", isValid(query, variation))
+        }
+    }
+
+    @Test fun arbitraryMalformedPacketsAreRejectedWithoutThrowing() {
+        val random = java.util.Random(42L)
+        val query = DnsWire.query()
+        repeat(2_000) {
+            val packet = ByteArray(random.nextInt(513))
+            random.nextBytes(packet)
+            val size = when (it % 4) {
+                0 -> -1
+                1 -> packet.size + 1
+                2 -> packet.size
+                else -> random.nextInt(packet.size + 1)
+            }
+            assertFalse(DnsWire.validResponse(query, packet, size))
+        }
     }
 
     @Test fun validatesTheEntirePacketIncludingOtherSections() {
