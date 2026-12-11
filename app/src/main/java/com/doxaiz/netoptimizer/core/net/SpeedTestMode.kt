@@ -4,7 +4,7 @@ package com.doxaiz.netoptimizer.core.net
 enum class SpeedTestMode(val label: String, val downloadBytes: Int, val uploadBytes: Int) {
     ECONOMY("Экономный", 2_000_000, 1_000_000),
     FULL("Полный", 10_000_000, 5_000_000),
-    SLOW("Для слабой сети", 500_000, 500_000);
+    SLOW("Слабая сеть", 500_000, 500_000);
 
     fun bytesFor(direction: SpeedDirection): Int = when (direction) {
         SpeedDirection.DOWNLOAD -> downloadBytes
