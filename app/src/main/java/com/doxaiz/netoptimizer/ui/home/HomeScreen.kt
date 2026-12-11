@@ -272,7 +272,7 @@ fun HomeScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foreground
                             Text(summary.explanation, style = MaterialTheme.typography.bodySmall)
                             Text(MeasurementAge.label(checkCompletedAt, maxOf(nowMs, SystemClock.elapsedRealtime())),
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            if (details) Text(dns?.resultLine ?: "DNS: результата нет.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (details) HomeDnsResult(dns)
                         }
                     }
                 }
@@ -294,11 +294,22 @@ fun HomeScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foreground
         }
         if (details) item {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                MetricCard("DNS · МИНИМУМ", dns?.let { "${it.medianMs} мс" } ?: "—", dns?.tileDetail ?: "Нет замера", Modifier.weight(1f), MaterialTheme.colorScheme.primary)
+                HomeDnsMetric(dns, Modifier.weight(1f))
                 MetricCard("СЕТЬ", signal.networkType, "${signal.operator} · ${signal.band}", Modifier.weight(1f), MaterialTheme.colorScheme.primary)
             }
         }
     }
+}
+
+/** These two views share the same validated summary, including ties and missing data. */
+@Composable
+internal fun HomeDnsResult(dns: HomeDnsSummary?) {
+    Text(dns?.resultLine ?: "DNS: результата нет.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
+internal fun HomeDnsMetric(dns: HomeDnsSummary?, modifier: Modifier = Modifier) {
+    MetricCard("DNS · МИНИМУМ", dns?.let { "${it.medianMs} мс" } ?: "—", dns?.tileDetail ?: "Нет замера", modifier, MaterialTheme.colorScheme.primary)
 }
 
 @Composable
