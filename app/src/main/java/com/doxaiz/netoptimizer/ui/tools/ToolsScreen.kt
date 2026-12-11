@@ -56,7 +56,7 @@ import com.doxaiz.netoptimizer.core.net.LoadedLatency
 import com.doxaiz.netoptimizer.core.net.description
 import com.doxaiz.netoptimizer.core.util.Beeper
 import com.doxaiz.netoptimizer.core.dns.DnsCatalog
-import com.doxaiz.netoptimizer.core.dns.DnsServer
+import com.doxaiz.netoptimizer.core.dns.DnsRanking
 import com.doxaiz.netoptimizer.core.net.CustomTarget
 import com.doxaiz.netoptimizer.core.net.PingStatus
 import com.doxaiz.netoptimizer.core.net.PingCatalog
@@ -124,7 +124,6 @@ fun ToolsScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foregroun
     var dialError by remember { mutableStateOf(false) }
     var showTestingGuide by remember { mutableStateOf(false) }
     var dnsList by remember { mutableStateOf(DnsCatalog.servers) }
-    var selectedDns by remember { mutableStateOf<DnsServer?>(null) }
     var benching by remember { mutableStateOf(false) }
     var benchJob by remember { mutableStateOf<Job?>(null) }
     var dnsError by remember { mutableStateOf(false) }
@@ -378,26 +377,31 @@ fun ToolsScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foregroun
                         Text("Бенчмарк DNS", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(Modifier.height(8.dp))
                         Text("5 запросов example.com по UDP/53 без шифрования. Для медианы нужны 3 корректных ответа. Возможны кэш и перехват: личность сервера не подтверждается. Private DNS (DoT) не проверяется и не включается.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        dnsList.forEach { d ->
+                        val fastestDns = DnsRanking.fastestIndices(dnsList)
+                        dnsList.forEachIndexed { index, d ->
+                            val median = DnsRanking.medianOrNull(d)
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)
                             ) {
-                                Text(if (selectedDns?.name == d.name) "★  " else "    ", color = MaterialTheme.colorScheme.primary)
+                                Text(if (index in fastestDns) "★  " else "    ", color = MaterialTheme.colorScheme.primary)
                                 Column(Modifier.weight(1f)) {
                                     Text(d.name)
                                     Text(d.hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 Column(horizontalAlignment = Alignment.End) {
-                                    Text(if (d.ms >= 0) "${d.ms} мс" else "—", color = if (d.ms in 0..14) AccentGreen else if (d.ms >= 0) AccentCyan else MaterialTheme.colorScheme.onSurfaceVariant)
-                                    d.answered?.let { Text("$it/5 ответов", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                                    Text(median?.let { "$it мс" } ?: "—", color = if (median != null && median <= 14) AccentGreen else if (median != null) AccentCyan else MaterialTheme.colorScheme.onSurfaceVariant)
+                                    DnsRanking.responseCountOrNull(d)?.let { Text("$it/5 ответов", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                                 }
                             }
                         }
-                        if (selectedDns != null) Text("★ Наименьшая медиана в этом замере; DNS не подключён автоматически.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (fastestDns.isNotEmpty()) Text(
+                            if (fastestDns.size > 1) "★ Одинаковая наименьшая медиана; DNS не менялся." else "★ Наименьшая медиана в этом замере; DNS не менялся.",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                         if (dnsCompletedAt != null) MeasurementAgeLabel(dnsCompletedAt, nowMs)
                         if (dnsError) Text("Не удалось выполнить замер DNS.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                        if (dnsTried && !benching && dnsList.all { it.ms < 0 } && selectedDns == null) {
+                        if (dnsTried && !benching && fastestDns.isEmpty()) {
                             Text("Нет результатов или замер отменён. Возможные причины: нет мобильной сети, заряд ниже 20%, UDP/53 заблокирован, сервер недоступен или ответ некорректен.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Spacer(Modifier.height(8.dp))
@@ -408,12 +412,10 @@ fun ToolsScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foregroun
                                 dnsTried = true
                                 dnsCompletedAt = null
                                 dnsList = DnsCatalog.servers
-                                selectedDns = null
                                 benchJob = scope.launch {
                                     try {
                                         dnsList = bench.benchmarkAll()
                                         dnsCompletedAt = SystemClock.elapsedRealtime()
-                                        selectedDns = dnsList.firstOrNull { it.ms >= 0 }
                                     } catch (e: CancellationException) {
                                         throw e
                                     } catch (_: Exception) {
