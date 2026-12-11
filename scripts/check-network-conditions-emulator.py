@@ -132,6 +132,7 @@ def open_conditions():
 
 
 adb("uninstall", h["PACKAGE"], check=False)
+restored = None
 try:
     install(sys.argv[1])
     start()
@@ -140,6 +141,9 @@ try:
     adb("shell", "svc", "data", "enable")
     time.sleep(8)
     restored = adb("shell", "settings", "get", "global", "captive_portal_mode", check=False).strip()
+    if restored not in ("0", "1", "2", "null"):
+        restored = None
+        raise RuntimeError("Cannot read the original captive portal mode safely")
 
     # Baseline first, with the emulator's own settings, then try to invalidate the network.
     first = open_conditions()
@@ -167,5 +171,5 @@ try:
                 raise RuntimeError("Unreliable network reason not shown: " + repr(texts()))
             print("::notice::The UI reports an unusable cellular network after the failed validation probe", flush=True)
 finally:
-    adb("shell", "settings", "put", "global", "captive_portal_mode", restored or "1", check=False)
+    h["restore_global_setting"]("captive_portal_mode", restored)
     adb("shell", "svc", "wifi", "enable", check=False)

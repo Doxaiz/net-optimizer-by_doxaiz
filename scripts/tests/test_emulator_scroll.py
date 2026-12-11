@@ -26,6 +26,23 @@ class AdbTimeoutTest(unittest.TestCase):
                 audit.adb("shell", "pidof", "example", check=False)
 
 
+class RestoreGlobalSettingTest(unittest.TestCase):
+    def test_restores_existing_value(self):
+        with patch.object(audit, "adb") as adb:
+            audit.restore_global_setting("captive_portal_mode", "2")
+        adb.assert_called_once_with("shell", "settings", "put", "global", "captive_portal_mode", "2", check=False)
+
+    def test_deletes_originally_absent_setting(self):
+        with patch.object(audit, "adb") as adb:
+            audit.restore_global_setting("captive_portal_mode", "null")
+        adb.assert_called_once_with("shell", "settings", "delete", "global", "captive_portal_mode", check=False)
+
+    def test_does_not_touch_unknown_original_setting(self):
+        with patch.object(audit, "adb") as adb:
+            audit.restore_global_setting("captive_portal_mode", None)
+        adb.assert_not_called()
+
+
 class ScrollToActionTest(unittest.TestCase):
     def test_visible_action_does_not_scroll(self):
         with patch.object(audit, "tap") as tap, patch.object(audit, "adb") as adb:

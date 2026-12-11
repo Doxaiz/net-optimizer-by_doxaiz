@@ -29,6 +29,16 @@ def adb(*args, check=True):
         raise RuntimeError(f"adb {command} timed out after {ADB_TIMEOUT_SECONDS}s") from error
 
 
+def restore_global_setting(key, original):
+    """Restore an Android setting exactly, including an originally absent value."""
+    if original is None:
+        return
+    if original == "null":
+        adb("shell", "settings", "delete", "global", key, check=False)
+    else:
+        adb("shell", "settings", "put", "global", key, original, check=False)
+
+
 def install(path, replace=False):
     output = adb("install", *( ["-r"] if replace else [] ), path, check=False)
     if "Success" not in output:
