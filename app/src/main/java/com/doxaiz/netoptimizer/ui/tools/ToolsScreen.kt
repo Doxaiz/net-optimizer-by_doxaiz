@@ -57,6 +57,7 @@ import com.doxaiz.netoptimizer.core.net.description
 import com.doxaiz.netoptimizer.core.util.Beeper
 import com.doxaiz.netoptimizer.core.dns.DnsCatalog
 import com.doxaiz.netoptimizer.core.dns.DnsRanking
+import com.doxaiz.netoptimizer.core.dns.DnsServer
 import com.doxaiz.netoptimizer.core.net.CustomTarget
 import com.doxaiz.netoptimizer.core.net.PingStatus
 import com.doxaiz.netoptimizer.core.net.PingCatalog
@@ -378,27 +379,7 @@ fun ToolsScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foregroun
                         Spacer(Modifier.height(8.dp))
                         Text("5 запросов example.com по UDP/53 без шифрования. Для медианы нужны 3 корректных ответа. Возможны кэш и перехват: личность сервера не подтверждается. Private DNS (DoT) не проверяется и не включается.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         val fastestDns = DnsRanking.fastestIndices(dnsList)
-                        dnsList.forEachIndexed { index, d ->
-                            val median = DnsRanking.medianOrNull(d)
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)
-                            ) {
-                                Text(if (index in fastestDns) "★  " else "    ", color = MaterialTheme.colorScheme.primary)
-                                Column(Modifier.weight(1f)) {
-                                    Text(d.name)
-                                    Text(d.hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                                Column(horizontalAlignment = Alignment.End) {
-                                    Text(median?.let { "$it мс" } ?: "—", color = if (median != null && median <= 14) AccentGreen else if (median != null) AccentCyan else MaterialTheme.colorScheme.onSurfaceVariant)
-                                    DnsRanking.responseCountOrNull(d)?.let { Text("$it/5 ответов", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                                }
-                            }
-                        }
-                        if (fastestDns.isNotEmpty()) Text(
-                            if (fastestDns.size > 1) "★ Одинаковая наименьшая медиана; DNS не менялся." else "★ Наименьшая медиана в этом замере; DNS не менялся.",
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        DnsResultRows(dnsList, fastestDns)
                         if (dnsCompletedAt != null) MeasurementAgeLabel(dnsCompletedAt, nowMs)
                         if (dnsError) Text("Не удалось выполнить замер DNS.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                         if (dnsTried && !benching && fastestDns.isEmpty()) {
@@ -752,6 +733,29 @@ private fun SpeedComparison(first: SpeedResult, second: SpeedResult, nowElapsedM
     if (reason != null) Text(reason, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Text("Сравнение доступно менее 10 минут после первого замера при совпадении сети. Это не гарантирует непрерывность связи или одинаковые условия между запусками и не доказывает причину изменения.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     TextButton(onClick = onClear) { Text("Скрыть сравнение") }
+}
+
+/** Visible results for the current UDP comparison; equal medians remain equal. */
+@Composable
+internal fun DnsResultRows(servers: List<DnsServer>, fastest: Set<Int> = DnsRanking.fastestIndices(servers)) {
+    servers.forEachIndexed { index, server ->
+        val median = DnsRanking.medianOrNull(server)
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+            Text(if (index in fastest) "★  " else "    ", color = MaterialTheme.colorScheme.primary)
+            Column(Modifier.weight(1f)) {
+                Text(server.name)
+                Text(server.hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text(median?.let { "$it мс" } ?: "—", color = if (median != null && median <= 14) AccentGreen else if (median != null) AccentCyan else MaterialTheme.colorScheme.onSurfaceVariant)
+                DnsRanking.responseCountOrNull(server)?.let { Text("$it/5 ответов", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+        }
+    }
+    if (fastest.isNotEmpty()) Text(
+        if (fastest.size > 1) "★ Одинаковая наименьшая медиана; DNS не менялся." else "★ Наименьшая медиана в этом замере; DNS не менялся.",
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
 }
 
 @Composable
