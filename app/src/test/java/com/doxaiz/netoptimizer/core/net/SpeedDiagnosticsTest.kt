@@ -132,6 +132,9 @@ class SpeedDiagnosticsTest {
         assertEquals(SpeedComparisonStatus.DIFFERENT_MODE, SpeedDiagnostics.comparisonStatus(full, economy, 2_000))
         assertNull(SpeedDiagnostics.difference(full, economy, 2_000))
         assertNull(SpeedDiagnostics.difference(economy.copy(completedAtElapsedMs = 1_000), full.copy(completedAtElapsedMs = 2_000), 2_000))
+        val slow = economy.copy(mode = SpeedTestMode.SLOW)
+        assertEquals(SpeedComparisonStatus.DIFFERENT_MODE, SpeedDiagnostics.comparisonStatus(full, slow, 2_000))
+        assertEquals(SpeedComparisonStatus.DIFFERENT_MODE, SpeedDiagnostics.comparisonStatus(economy.copy(completedAtElapsedMs = 1_000), slow, 2_000))
         assertEquals(SpeedComparisonStatus.MISSING_METADATA, SpeedDiagnostics.comparisonStatus(full, economy.copy(mode = null), 2_000))
         assertEquals(SpeedComparisonStatus.READY, SpeedDiagnostics.comparisonStatus(full, full.copy(completedAtElapsedMs = 2_000), 2_000))
     }

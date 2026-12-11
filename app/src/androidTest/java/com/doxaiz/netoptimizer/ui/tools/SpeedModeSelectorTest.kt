@@ -28,8 +28,10 @@ class SpeedModeSelectorTest {
         var changes = 0
         compose.setContent { SpeedModeSelector(selected.value, true) { changes++; selected.value = it } }
         compose.onNodeWithText("Экономный · до 3 МБ").assertIsDisplayed().assertIsSelected()
+        compose.onNodeWithText("Для слабой сети · до 1 МБ").performClick().assertIsSelected()
+        compose.runOnIdle { assertEquals(SpeedTestMode.SLOW, selected.value); assertEquals(1, changes) }
         compose.onNodeWithText("Полный · до 15 МБ").performClick().assertIsSelected()
-        compose.runOnIdle { assertEquals(SpeedTestMode.FULL, selected.value); assertEquals(1, changes) }
+        compose.runOnIdle { assertEquals(SpeedTestMode.FULL, selected.value); assertEquals(2, changes) }
     }
 
     @Test fun fullModeIsReachableAtLargeFont() {
@@ -40,6 +42,8 @@ class SpeedModeSelectorTest {
             }
         }
         compose.onNodeWithText("Экономный · до 3 МБ").assertIsDisplayed()
+        compose.onNodeWithText("Для слабой сети · до 1 МБ").assertIsDisplayed().performClick()
+        compose.runOnIdle { assertEquals(SpeedTestMode.SLOW, selected.value) }
         compose.onNodeWithText("Полный · до 15 МБ").assertIsDisplayed().performClick()
         compose.runOnIdle { assertEquals(SpeedTestMode.FULL, selected.value) }
     }
@@ -48,6 +52,7 @@ class SpeedModeSelectorTest {
         compose.setContent { SpeedModeSelector(SpeedTestMode.ECONOMY, false) { error("should not be clickable") } }
         compose.onNodeWithText("Экономный · до 3 МБ").assertIsNotEnabled()
         compose.onNodeWithText("Полный · до 15 МБ").assertIsNotEnabled()
+        compose.onNodeWithText("Для слабой сети · до 1 МБ").assertIsNotEnabled()
     }
 
     @Test fun comparisonsExplainDifferentModesInsteadOfDisplayingADifference() {

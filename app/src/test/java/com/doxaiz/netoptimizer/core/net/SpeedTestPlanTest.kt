@@ -19,6 +19,11 @@ class SpeedTestPlanTest {
         assertEquals(10_000_000, SpeedTestMode.FULL.bytesFor(SpeedDirection.DOWNLOAD))
         assertEquals(5_000_000, SpeedTestMode.FULL.bytesFor(SpeedDirection.UPLOAD))
         assertEquals(15, SpeedTestMode.FULL.payloadMegabytes)
+        assertEquals(500_000, SpeedTestMode.SLOW.bytesFor(SpeedDirection.DOWNLOAD))
+        assertEquals(500_000, SpeedTestMode.SLOW.bytesFor(SpeedDirection.UPLOAD))
+        assertEquals(1, SpeedTestMode.SLOW.payloadMegabytes)
+        assertEquals("500 КБ", SpeedTestMode.SLOW.payloadLabel(SpeedTestMode.SLOW.downloadBytes))
+        assertEquals("10 МБ", SpeedTestMode.FULL.payloadLabel(SpeedTestMode.FULL.downloadBytes))
     }
 
     @Test fun selectedModeSuppliesActualPayloadSizesAndResultMetadata() {

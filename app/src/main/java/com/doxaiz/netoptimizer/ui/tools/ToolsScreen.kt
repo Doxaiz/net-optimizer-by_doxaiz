@@ -471,8 +471,8 @@ fun ToolsScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foregroun
                         if (speedError) Text("Не удалось выполнить тест. Попробуйте позже.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                         SpeedModeSelector(speedMode, enabled = !speedTesting, onSelect = { speedMode = it })
                         Text("До ${speedMode.payloadMegabytes} МБ плюс служебный трафик. При сворачивании тест останавливается.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        if (speedMode == SpeedTestMode.ECONOMY) Text("Короткий тест может быть менее точным, особенно на быстрой сети.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        if (details) Text("Cloudflare: ↓ ${speedMode.downloadBytes / 1_000_000} МБ · ↑ ${speedMode.uploadBytes / 1_000_000} МБ. Время соединения и ответа сервера входит в результат.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (speedMode != SpeedTestMode.FULL) Text("Короткий тест может быть менее точным, особенно на быстрой сети.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (details) Text("Cloudflare: ↓ ${speedMode.payloadLabel(speedMode.downloadBytes)} · ↑ ${speedMode.payloadLabel(speedMode.uploadBytes)}. Время соединения и ответа сервера входит в результат.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(Modifier.height(8.dp))
                         Button(
                             onClick = {
