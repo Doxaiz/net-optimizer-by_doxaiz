@@ -10,14 +10,19 @@ class NetworkConditionTest {
         downstreamKbps = 12_000, upstreamKbps = 3_000
     )
 
-    @Test fun conditionsOnlyApplyToTheirOwnNetwork() {
-        val snapshot = NetworkConditionSnapshot(42L, good)
-        assertEquals(true, snapshot.reliableFor(42L))
-        assertNull(snapshot.reliableFor(43L))
+    @Test fun conditionsOnlyApplyToTheirOwnNetworkAndRecentPostSampleSnapshots() {
+        val snapshot = NetworkConditionSnapshot(42L, good, observedAtElapsedMs = 12_000)
+        assertEquals(true, snapshot.reliableFor(42L, 11_000, 12_000))
+        assertEquals(true, snapshot.reliableFor(42L, 12_000, 22_000))
+        assertNull(snapshot.reliableFor(43L, 11_000, 12_000))
+        assertNull(snapshot.reliableFor(42L, 12_001, 13_000)) // snapshot predates sample
+        assertNull(snapshot.reliableFor(42L, 11_000, 22_001)) // expired
+        assertNull(snapshot.reliableFor(42L, 11_000, 11_999)) // future timestamp
+        assertNull(snapshot.reliableFor(42L, -1, 12_000))
         val unknown: NetworkConditionSnapshot? = null
-        assertNull(unknown.reliableFor(42L))
-        assertEquals(false, snapshot.copy(conditions = good.copy(validated = false)).reliableFor(42L))
-        assertEquals(true, snapshot.copy(conditions = good.copy(notCongested = false)).reliableFor(42L))
+        assertNull(unknown.reliableFor(42L, 11_000, 12_000))
+        assertEquals(false, snapshot.copy(conditions = good.copy(validated = false)).reliableFor(42L, 11_000, 12_000))
+        assertEquals(true, snapshot.copy(conditions = good.copy(notCongested = false)).reliableFor(42L, 11_000, 12_000))
     }
 
     @Test fun documentedCapabilitiesDecideTheLevel() {

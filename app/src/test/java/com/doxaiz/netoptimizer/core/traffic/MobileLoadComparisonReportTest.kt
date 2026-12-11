@@ -17,6 +17,7 @@ class MobileLoadComparisonReportTest {
         val report = MobileLoadComparisonReportBuilder.build(before, after, 22_000, reliableNetwork = true)
         assertEquals("Изменение средней передачи: ↓ −200 Б/с · ↑ +50 Б/с", report.headline)
         assertTrue(report.explanation.contains("не доказательство причины"))
+        assertTrue(report.explanation.contains("после замера, а не непрерывно"))
     }
 
     @Test fun zeroDifferenceIsShownNotHiddenAsMissingData() {
@@ -60,7 +61,7 @@ class MobileLoadComparisonReportTest {
             MobileLoadComparison.status(before, after, 22_000, reliableNetwork = null))
         assertNull(MobileLoadComparison.difference(before, after, 22_000, reliableNetwork = null))
         val report = MobileLoadComparisonReportBuilder.build(before, after, 22_000, reliableNetwork = null)
-        assertEquals("Разница недоступна: условия сети замера не подтверждены Android. Для сравнения повторите замеры.", report.headline)
+        assertEquals("Разница недоступна: условия сети не подтверждены или устарели. Дождитесь обновления условий сети.", report.headline)
         assertEquals("", report.explanation)
         assertEquals(MobileLoadComparisonStatus.DIFFERENT_NETWORK,
             MobileLoadComparison.status(before, sample(12_000, network = 9), 22_000, reliableNetwork = null))
@@ -72,7 +73,7 @@ class MobileLoadComparisonReportTest {
             MobileLoadComparison.status(before, after, 22_000))
         assertNull(MobileLoadComparison.difference(before, after, 22_000))
         val report = MobileLoadComparisonReportBuilder.build(before, after, 22_000)
-        assertTrue(report.headline.contains("условия сети замера не подтверждены Android"))
+        assertTrue(report.headline.contains("условия сети не подтверждены или устарели"))
         assertEquals("", report.explanation)
     }
 

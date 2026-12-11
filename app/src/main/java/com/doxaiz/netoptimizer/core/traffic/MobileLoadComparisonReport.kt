@@ -10,20 +10,23 @@ internal object MobileLoadComparisonReportBuilder {
         if (difference != null) {
             return MobileLoadComparisonReport(
                 "Изменение средней передачи: ↓ ${signed(difference.rxBytesPerSecond)} · ↑ ${signed(difference.txBytesPerSecond)}",
-                "Разница доступна менее 10 минут после первого замера при совпадении сети. Это не доказательство причины или ускорения: счётчики общие, а одинаковая сеть не гарантирует непрерывную связь и одинаковые условия между замерами."
+                "Разница доступна менее 10 минут после первого замера при совпадении сети. Условия сети проверены после замера, а не непрерывно. Это не доказательство причины или ускорения: счётчики общие, а одинаковая сеть не гарантирует непрерывную связь и одинаковые условия между замерами."
             )
         }
-        val reason = when (MobileLoadComparison.status(before, after, nowElapsedMs, reliableNetwork)) {
+        val status = MobileLoadComparison.status(before, after, nowElapsedMs, reliableNetwork)
+        val reason = when (status) {
             MobileLoadComparisonStatus.DIFFERENT_NETWORK -> "мобильные сети различаются"
             MobileLoadComparisonStatus.COUNTERS_RESET -> "счётчики могли сброситься между замерами"
             MobileLoadComparisonStatus.EXPIRED -> "прошло не менее 10 минут после первого замера"
             MobileLoadComparisonStatus.INVALID_TIME -> "порядок времени недостоверен"
             MobileLoadComparisonStatus.INVALID_SAMPLE -> "один из замеров недостоверен"
-            MobileLoadComparisonStatus.UNKNOWN_NETWORK_CONDITIONS -> "условия сети замера не подтверждены Android"
+            MobileLoadComparisonStatus.UNKNOWN_NETWORK_CONDITIONS -> "условия сети не подтверждены или устарели"
             MobileLoadComparisonStatus.UNRELIABLE_NETWORK -> "Android сообщает об ограничениях текущей сети"
             MobileLoadComparisonStatus.READY -> "нет данных"
         }
-        return MobileLoadComparisonReport("Разница недоступна: $reason. Для сравнения повторите замеры.", "")
+        val next = if (status == MobileLoadComparisonStatus.UNKNOWN_NETWORK_CONDITIONS)
+            "Дождитесь обновления условий сети." else "Для сравнения повторите замеры."
+        return MobileLoadComparisonReport("Разница недоступна: $reason. $next", "")
     }
 
     /** Byte values are descriptive; zero stays zero instead of being hidden as "no data". */

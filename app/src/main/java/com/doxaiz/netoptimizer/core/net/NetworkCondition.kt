@@ -19,16 +19,27 @@ data class NetworkConditions(
     val upstreamKbps: Int
 )
 
-/** A capability snapshot belongs to one network handle, not to every cellular connection. */
-internal data class NetworkConditionSnapshot(val networkHandle: Long, val conditions: NetworkConditions)
+/** A capability snapshot belongs to one network handle and one monotonic observation time. */
+internal data class NetworkConditionSnapshot(
+    val networkHandle: Long,
+    val conditions: NetworkConditions,
+    val observedAtElapsedMs: Long
+)
 
 internal enum class NetworkConditionLevel { GOOD, CAUTION, UNUSABLE }
 
-/** Null means the current conditions cannot be attributed to the sampled network. */
-internal fun NetworkConditionSnapshot?.reliableFor(networkHandle: Long): Boolean? {
-    if (this == null || this.networkHandle != networkHandle) return null
+/**
+ * Null means the conditions cannot be attributed to a recent observation after the sample.
+ * Even a fresh snapshot does not prove conditions stayed unchanged during either sample.
+ */
+internal fun NetworkConditionSnapshot?.reliableFor(networkHandle: Long, sampleEndMs: Long, nowElapsedMs: Long): Boolean? {
+    if (this == null || this.networkHandle != networkHandle || sampleEndMs < 0 ||
+        observedAtElapsedMs < sampleEndMs || nowElapsedMs < observedAtElapsedMs ||
+        nowElapsedMs - observedAtElapsedMs > MAX_CONDITION_SNAPSHOT_AGE_MS) return null
     return NetworkConditionPolicy.verdict(conditions).level != NetworkConditionLevel.UNUSABLE
 }
+
+internal const val MAX_CONDITION_SNAPSHOT_AGE_MS = 10_000L
 
 internal data class NetworkConditionVerdict(
     val level: NetworkConditionLevel,

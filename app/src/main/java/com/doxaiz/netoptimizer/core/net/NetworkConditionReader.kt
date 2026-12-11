@@ -3,6 +3,7 @@ package com.doxaiz.netoptimizer.core.net
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.os.SystemClock
 
 /** Reads only public, documented capability flags for the active cellular network. */
 internal object NetworkConditionReader {
@@ -26,7 +27,7 @@ internal object NetworkConditionReader {
                 upstreamKbps = caps.linkUpstreamBandwidthKbps
             )
             if (manager.activeNetwork != network) return null
-            NetworkConditionSnapshot(network.networkHandle, conditions)
+            NetworkConditionSnapshot(network.networkHandle, conditions, SystemClock.elapsedRealtime())
         } catch (_: Exception) { null }
     }
 }
