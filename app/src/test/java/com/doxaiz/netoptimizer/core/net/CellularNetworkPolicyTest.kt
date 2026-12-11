@@ -21,7 +21,7 @@ class CellularNetworkPolicyTest {
             sameNetwork = { guard.valid("mobile") },
             batteryOk = { true },
             cancelled = { false }
-        ) { direction, _ ->
+        ) { direction, _, _ ->
             transfers++
             if (direction == SpeedDirection.DOWNLOAD) {
                 guard.capabilities("mobile", CellularNetworkPolicy.isDirectCellular(true, true, true))
