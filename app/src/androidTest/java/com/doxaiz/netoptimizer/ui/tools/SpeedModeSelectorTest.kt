@@ -10,7 +10,6 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.doxaiz.netoptimizer.core.net.SpeedResult
 import com.doxaiz.netoptimizer.core.net.SpeedStatus
@@ -40,7 +39,8 @@ class SpeedModeSelectorTest {
                 SpeedModeSelector(selected.value, true) { selected.value = it }
             }
         }
-        compose.onNodeWithText("Полный · до 15 МБ").performScrollTo().assertIsDisplayed().performClick()
+        compose.onNodeWithText("Экономный · до 3 МБ").assertIsDisplayed()
+        compose.onNodeWithText("Полный · до 15 МБ").assertIsDisplayed().performClick()
         compose.runOnIdle { assertEquals(SpeedTestMode.FULL, selected.value) }
     }
 

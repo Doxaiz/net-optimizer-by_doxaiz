@@ -688,11 +688,12 @@ private fun SpeedLoadedLatency(title: String, phase: String, latency: LoadedLate
     }
 }
 
-/** A selection alone must never start a transfer. */
+/** A selection alone must never start a transfer. Wrap rather than hide choices on large fonts. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SpeedModeSelector(mode: SpeedTestMode, enabled: Boolean, onSelect: (SpeedTestMode) -> Unit) {
     Text("Режим теста", style = MaterialTheme.typography.labelMedium)
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         SpeedTestMode.entries.forEach { option ->
             FilterChip(selected = mode == option, onClick = { onSelect(option) }, enabled = enabled,
                 label = { Text("${option.label} · до ${option.payloadMegabytes} МБ") })
