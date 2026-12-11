@@ -103,6 +103,8 @@ try:
     tap("Замеры")
     time.sleep(2)
     adb("shell", "input", "swipe", "540", "1650", "540", "750", "900")
+    time.sleep(1)
+    adb("shell", "input", "swipe", "540", "1650", "540", "950", "900")
     time.sleep(2)
     shot("18-max-font-speed")
 
