@@ -13,6 +13,9 @@ internal object NetworkConditionReader {
         return try {
             val manager = context.getSystemService(ConnectivityManager::class.java) ?: return null
             val network = manager.activeNetwork ?: return null
+            // Record before querying capabilities, so a sample completing during the query
+            // cannot mistake an older read for a post-sample observation.
+            val observedAtElapsedMs = SystemClock.elapsedRealtime()
             val caps = manager.getNetworkCapabilities(network) ?: return null
             if (!CellularNetwork.isDirectCellular(caps)) return null
             val conditions = NetworkConditions(
@@ -27,7 +30,7 @@ internal object NetworkConditionReader {
                 upstreamKbps = caps.linkUpstreamBandwidthKbps
             )
             if (manager.activeNetwork != network) return null
-            NetworkConditionSnapshot(network.networkHandle, conditions, SystemClock.elapsedRealtime())
+            NetworkConditionSnapshot(network.networkHandle, conditions, observedAtElapsedMs)
         } catch (_: Exception) { null }
     }
 }
