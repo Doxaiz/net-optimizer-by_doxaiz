@@ -142,9 +142,7 @@ class SignalMonitor(private val context: Context) {
             }
             // A SIM's home operator is not evidence of the currently registered network,
             // especially in roaming. This is still the default telephony subscription.
-            val mccMnc = manager.networkOperator.orEmpty()
-            val profile = CarrierProfiles.find(mccMnc)
-            val operator = profile?.name ?: manager.networkOperatorName?.takeIf { it.isNotBlank() } ?: "—"
+            val operator = OperatorIdentity.label(manager.networkOperatorName, manager.networkOperator)
             _state.value = _state.value.copy(operator = operator, operatorObservedAtElapsedMs = SystemClock.elapsedRealtime())
         } catch (_: Exception) {
             _state.value = _state.value.copy(operator = "—", operatorObservedAtElapsedMs = null)
