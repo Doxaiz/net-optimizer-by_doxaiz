@@ -21,7 +21,6 @@ import com.doxaiz.netoptimizer.core.cellular.SignalFreshness
 import com.doxaiz.netoptimizer.core.cellular.SignalFreshnessStatus
 import com.doxaiz.netoptimizer.core.cellular.withoutCellData
 import com.doxaiz.netoptimizer.core.dns.DnsBenchmark
-import com.doxaiz.netoptimizer.core.dns.DnsServer
 import com.doxaiz.netoptimizer.core.net.CellularNetwork
 import android.os.SystemClock
 import android.net.Network
@@ -71,7 +70,7 @@ fun HomeScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foreground
     val details = expert || expanded
     var ping by remember { mutableStateOf<Int?>(null) }
     var jitter by remember { mutableStateOf<Int?>(null) }
-    var dns by remember { mutableStateOf<DnsServer?>(null) }
+    var dns by remember { mutableStateOf<HomeDnsSummary?>(null) }
     var checkPhase by remember { mutableStateOf(CheckPhase.IDLE) }
     var attemptsDone by remember { mutableIntStateOf(0) }
     var attemptsTotal by remember { mutableIntStateOf(6) }
@@ -172,7 +171,7 @@ fun HomeScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foreground
                             }
                         }
                     },
-                    dns = { DnsBenchmark(context).benchmarkAll().firstOrNull { it.ms >= 0 } },
+                    dns = { DnsBenchmark(context).benchmarkAll() },
                     onDnsStart = { checkPhase = CheckPhase.DNS }
                 )
                 val effectiveOutcome = if (guard.valid(CellularNetwork.active(context))) outcome else HomeCheckOutcome.NetworkChanged
@@ -273,7 +272,7 @@ fun HomeScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foreground
                             Text(summary.explanation, style = MaterialTheme.typography.bodySmall)
                             Text(MeasurementAge.label(checkCompletedAt, maxOf(nowMs, SystemClock.elapsedRealtime())),
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            if (details) Text(dns?.let { "DNS: ${it.name} · ${it.ms} мс, не подключён." } ?: "DNS: результата нет.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (details) Text(dns?.resultLine ?: "DNS: результата нет.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -295,7 +294,7 @@ fun HomeScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foreground
         }
         if (details) item {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                MetricCard("DNS · КАНДИДАТ", dns?.let { "${it.ms} мс" } ?: "—", dns?.let { "${it.name} · не подключён" } ?: "Нет замера", Modifier.weight(1f), MaterialTheme.colorScheme.primary)
+                MetricCard("DNS · МИНИМУМ", dns?.let { "${it.medianMs} мс" } ?: "—", dns?.tileDetail ?: "Нет замера", Modifier.weight(1f), MaterialTheme.colorScheme.primary)
                 MetricCard("СЕТЬ", signal.networkType, "${signal.operator} · ${signal.band}", Modifier.weight(1f), MaterialTheme.colorScheme.primary)
             }
         }

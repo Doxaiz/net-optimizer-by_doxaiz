@@ -13,23 +13,32 @@ import org.junit.Test
 class HomeCheckPlanTest {
     private val target = PingTarget("Яндекс", "yandex.ru", 443, "")
     private val ping = PingResult(target, 20, 2, 0, true, 6, 6, PingStatus.COMPLETED)
-    private val dns = DnsServer("DNS", "1.1.1.1", "", 30)
+    private val dns = DnsServer("DNS", "1.1.1.1", "", 30, 5)
 
     @Test fun validSequenceReturnsTcpAndDns() = runBlocking {
         var dnsStarts = 0
-        val outcome = HomeCheckPlan.run({ true }, true, { ping }, { dns }, { dnsStarts++ })
-        assertEquals(HomeCheckOutcome.Completed(ping, dns), outcome)
+        val outcome = HomeCheckPlan.run({ true }, true, { ping }, { listOf(dns) }, { dnsStarts++ })
+        assertEquals(HomeCheckOutcome.Completed(ping, HomeDnsSummary(30, listOf("DNS"))), outcome)
         assertEquals(1, dnsStarts)
     }
 
     @Test fun missingOrFailedTcpNeverStartsDns() = runBlocking {
         val failed = ping.copy(avgMs = -1, successfulAttempts = 0, lossPercent = 100)
         var calls = 0
-        val result = HomeCheckPlan.run({ true }, true, { failed }, { calls++; dns })
+        val result = HomeCheckPlan.run({ true }, true, { failed }, { calls++; listOf(dns) })
         assertEquals(HomeCheckOutcome.Completed(failed, null), result)
         assertEquals(0, calls)
-        assertEquals(HomeCheckOutcome.Completed(ping, null), HomeCheckPlan.run({ true }, false, { ping }, { calls++; dns }))
+        assertEquals(HomeCheckOutcome.Completed(ping, null), HomeCheckPlan.run({ true }, false, { ping }, { calls++; listOf(dns) }))
         assertEquals(0, calls)
+    }
+
+    @Test fun ignoresInvalidDnsResultsAndRetainsTies() = runBlocking {
+        val tied = dns.copy(name = "Другой")
+        val invalid = dns.copy(name = "Неполный", ms = 1, answered = 2)
+        assertEquals(HomeCheckOutcome.Completed(ping, HomeDnsSummary(30, listOf("DNS", "Другой"))),
+            HomeCheckPlan.run({ true }, true, { ping }, { listOf(invalid, dns, tied) }))
+        assertEquals(HomeCheckOutcome.Completed(ping, null),
+            HomeCheckPlan.run({ true }, true, { ping }, { listOf(invalid) }))
     }
 
     @Test fun networkChangeAndReturnDuringTcpPreventsDnsAndResult() = runBlocking {
@@ -37,7 +46,7 @@ class HomeCheckPlanTest {
         var dnsCalls = 0
         val outcome = HomeCheckPlan.run({ guard.valid("mobile") }, true, {
             guard.available("other"); guard.available("mobile"); ping
-        }, { dnsCalls++; dns })
+        }, { dnsCalls++; listOf(dns) })
         assertEquals(HomeCheckOutcome.NetworkChanged, outcome)
         assertEquals(0, dnsCalls)
     }
@@ -45,7 +54,7 @@ class HomeCheckPlanTest {
     @Test fun networkChangeBetweenPhasesPreventsDnsTraffic() = runBlocking {
         val guard = SessionNetworkGuard("mobile")
         var dnsCalls = 0
-        val outcome = HomeCheckPlan.run({ guard.valid("mobile") }, true, { ping }, { dnsCalls++; dns }, {
+        val outcome = HomeCheckPlan.run({ guard.valid("mobile") }, true, { ping }, { dnsCalls++; listOf(dns) }, {
             guard.available("wifi"); guard.available("mobile")
         })
         assertEquals(HomeCheckOutcome.NetworkChanged, outcome)
@@ -55,14 +64,14 @@ class HomeCheckPlanTest {
     @Test fun networkChangeAndReturnDuringDnsDiscardsBothResults() = runBlocking {
         val guard = SessionNetworkGuard("mobile")
         val outcome = HomeCheckPlan.run({ guard.valid("mobile") }, true, { ping }, {
-            guard.lost("mobile"); guard.available("mobile"); dns
+            guard.lost("mobile"); guard.available("mobile"); listOf(dns)
         })
         assertEquals(HomeCheckOutcome.NetworkChanged, outcome)
     }
 
     @Test fun guardIsCheckedBeforeAnyProbeAndCancellationPropagates() = runBlocking {
         var called = false
-        assertEquals(HomeCheckOutcome.NetworkChanged, HomeCheckPlan.run({ false }, true, { called = true; ping }, { dns }))
+        assertEquals(HomeCheckOutcome.NetworkChanged, HomeCheckPlan.run({ false }, true, { called = true; ping }, { listOf(dns) }))
         assertFalse(called)
         try {
             HomeCheckPlan.run({ true }, true, { ping }, { throw CancellationException("cancelled") })
