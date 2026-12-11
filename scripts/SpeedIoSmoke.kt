@@ -70,19 +70,23 @@ fun main() {
         readTimeout = 5_000
         instanceFollowRedirects = false
     }
-    fun download(bodySize: Int, expectedSize: Int, fixed: Boolean = false): Boolean {
+    fun download(bodySize: Int, expectedSize: Int, fixed: Boolean = false,
+                 checkTransfer: () -> Unit = {}, onProgress: (Int) -> Unit = {}): Boolean {
         val conn = connection("/${if (fixed) "fixed" else "download"}?$bodySize")
         return try {
             check(DownloadProgress.acceptsHeaders(conn.responseCode, conn.contentEncoding, conn.contentLengthLong, expectedSize))
             var progress = 0
             val complete = conn.inputStream.use { input ->
-                DownloadProgress.read(input, ByteArray(16_384), expectedSize, conn.contentLengthLong, {}, { progress += it })
+                DownloadProgress.read(input, ByteArray(16_384), expectedSize, conn.contentLengthLong, checkTransfer, {
+                    progress += it
+                    onProgress(it)
+                })
             }
             check(progress == minOf(bodySize, expectedSize))
             complete
         } finally { conn.disconnect() }
     }
-    fun upload(count: Int) {
+    fun upload(count: Int, checkTransfer: () -> Unit = {}, onProgress: (Int) -> Unit = {}) {
         receivedUpload.set(-1)
         val conn = connection("/upload")
         try {
@@ -90,7 +94,10 @@ fun main() {
             conn.doOutput = true
             conn.setFixedLengthStreamingMode(count)
             var progress = 0
-            conn.outputStream.use { UploadProgress.write(it, ByteArray(16_384), count, {}, { n -> progress += n }) }
+            conn.outputStream.use { UploadProgress.write(it, ByteArray(16_384), count, checkTransfer, { n ->
+                progress += n
+                onProgress(n)
+            }) }
             check(conn.responseCode == 204)
             check(progress == count && receivedUpload.get() == count)
         } finally { conn.disconnect() }
@@ -128,6 +135,48 @@ fun main() {
             1.0
         }
         check(stopped.status == SpeedStatus.NETWORK_CHANGED && stopped.downloadMbps == null && stopped.uploadMbps == null && phases == 1)
+        // Stop in the middle of an actual HTTP body, not just between simulated phases.
+        // One read is allowed through, then the next safety check must reject partial data.
+        for (reason in listOf("network", "battery", "cancel")) {
+            var bytesRead = 0
+            var uploadStarted = false
+            val run = {
+                SpeedTestPlan.run(true, { reason != "network" || bytesRead == 0 },
+                    { reason != "battery" || bytesRead == 0 },
+                    { reason == "cancel" && bytesRead > 0 }, SpeedTestMode.ECONOMY) { direction, count, check ->
+                    if (direction == SpeedDirection.UPLOAD) {
+                        uploadStarted = true
+                        upload(count)
+                    } else {
+                        download(count, count, checkTransfer = check, onProgress = { bytesRead += it })
+                    }
+                    1.0
+                }
+            }
+            if (reason == "cancel") {
+                try {
+                    run()
+                    error("Cancellation must propagate to the caller")
+                } catch (_: java.util.concurrent.CancellationException) { }
+            } else {
+                val interrupted = run()
+                check(interrupted.status == if (reason == "network") SpeedStatus.NETWORK_CHANGED else SpeedStatus.LOW_BATTERY)
+                check(interrupted.downloadMbps == null && interrupted.uploadMbps == null)
+            }
+            check(bytesRead in 1 until SpeedTestMode.ECONOMY.downloadBytes && !uploadStarted)
+            println("$reason: stopped after $bytesRead download bytes; upload was not started")
+        }
+        // A successful first direction must also be discarded if the upload loses the network.
+        var bytesWritten = 0
+        val uploadStopped = SpeedTestPlan.run(true, { bytesWritten == 0 }, { true }, { false }, SpeedTestMode.ECONOMY) { direction, count, check ->
+            if (direction == SpeedDirection.UPLOAD) {
+                upload(count, checkTransfer = check, onProgress = { bytesWritten += it })
+            }
+            1.0
+        }
+        check(bytesWritten in 1 until SpeedTestMode.ECONOMY.uploadBytes)
+        check(uploadStopped.status == SpeedStatus.NETWORK_CHANGED && uploadStopped.downloadMbps == null && uploadStopped.uploadMbps == null)
+        println("network: stopped during upload after $bytesWritten bytes; earlier download discarded")
         println("Fixed and chunked bodies verified; truncated/oversized responses, redirects, encoding and interrupted runs rejected")
     } finally {
         server.stop(0)
