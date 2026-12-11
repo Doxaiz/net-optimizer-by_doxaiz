@@ -24,7 +24,8 @@ internal object SpeedTestPlan {
         sameNetwork: () -> Boolean,
         batteryOk: () -> Boolean,
         cancelled: () -> Boolean,
-        transfer: (SpeedDirection, () -> Unit) -> Double?
+        mode: SpeedTestMode = SpeedTestMode.ECONOMY,
+        transfer: (SpeedDirection, Int, () -> Unit) -> Double?
     ): SpeedResult {
         if (!hasInitialNetwork) return SpeedResult(null, null, SpeedStatus.NO_CELLULAR)
         fun check() {
@@ -35,7 +36,7 @@ internal object SpeedTestPlan {
         fun measure(direction: SpeedDirection): Double? {
             check()
             val result = try {
-                transfer(direction, ::check)
+                transfer(direction, mode.bytesFor(direction), ::check)
             } catch (e: Stopped) { throw e
             } catch (e: java.util.concurrent.CancellationException) { throw e
             } catch (_: Exception) { null }
@@ -45,7 +46,7 @@ internal object SpeedTestPlan {
         return try {
             val down = measure(SpeedDirection.DOWNLOAD)
             val up = measure(SpeedDirection.UPLOAD)
-            SpeedResult(down, up, SpeedStatus.COMPLETED)
+            SpeedResult(down, up, SpeedStatus.COMPLETED, mode = mode)
         } catch (e: Stopped) {
             // Never publish results from an interrupted or mixed-network test.
             SpeedResult(null, null, e.status)

@@ -65,8 +65,9 @@ class SpeedTester(private val context: Context) {
                         sameNetwork = { network != null && !changed.get() && CellularNetwork.active(context) == network },
                         batteryOk = { CellularNetwork.batteryOk(context) },
                         cancelled = { cancelled.get() },
-                        transfer = { direction, check ->
-                            transfer(requireNotNull(network), direction, mode, connection, probeSocket, cancelled, check,
+                        mode = mode,
+                        transfer = { direction, count, check ->
+                            transfer(requireNotNull(network), direction, count, connection, probeSocket, cancelled, check,
                                 if (direction == SpeedDirection.DOWNLOAD) downloadLatency else uploadLatency, canProbe)
                         }
                     )
@@ -77,8 +78,7 @@ class SpeedTester(private val context: Context) {
                     downloadLatency = downloadLatency.get().takeIf { result.downloadMbps != null },
                     uploadLatency = uploadLatency.get().takeIf { result.uploadMbps != null },
                     networkHandle = network?.networkHandle,
-                    completedAtElapsedMs = SystemClock.elapsedRealtime(),
-                    mode = mode
+                    completedAtElapsedMs = SystemClock.elapsedRealtime()
                 ) else result
                 if (continuation.isActive) continuation.resume(completed)
             } catch (e: CancellationException) {
@@ -93,7 +93,7 @@ class SpeedTester(private val context: Context) {
     private fun transfer(
         network: Network,
         direction: SpeedDirection,
-        mode: SpeedTestMode,
+        count: Int,
         current: AtomicReference<HttpURLConnection?>,
         probeSocket: AtomicReference<Socket?>,
         cancelled: AtomicBoolean,
@@ -104,7 +104,6 @@ class SpeedTester(private val context: Context) {
         val probe = if (canProbe.get())
             DownloadLatencyProbe(cancelled, check, { tcpConnect(network, probeSocket, cancelled) }) else null
         probe?.measureIdle()
-        val count = mode.bytesFor(direction)
         val url = if (direction == SpeedDirection.DOWNLOAD)
             "https://speed.cloudflare.com/__down?bytes=$count" else "https://speed.cloudflare.com/__up"
         val conn = network.openConnection(URL(url)) as HttpURLConnection

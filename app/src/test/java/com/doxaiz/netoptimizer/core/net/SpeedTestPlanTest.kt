@@ -21,16 +21,30 @@ class SpeedTestPlanTest {
         assertEquals(15, SpeedTestMode.FULL.payloadMegabytes)
     }
 
+    @Test fun selectedModeSuppliesActualPayloadSizesAndResultMetadata() {
+        for (mode in SpeedTestMode.entries) {
+            val observed = mutableListOf<Pair<SpeedDirection, Int>>()
+            val result = SpeedTestPlan.run(true, { true }, { true }, { false }, mode) { direction, count, check ->
+                check()
+                observed += direction to count
+                10.0
+            }
+            assertEquals(listOf(SpeedDirection.DOWNLOAD to mode.downloadBytes, SpeedDirection.UPLOAD to mode.uploadBytes), observed)
+            assertEquals(mode, result.mode)
+            assertEquals(SpeedStatus.COMPLETED, result.status)
+        }
+    }
+
     @Test fun networkIsRequiredBeforeAnyTransfer() {
         var calls = 0
-        val result = SpeedTestPlan.run(false, { true }, { true }, { false }) { _, _ -> calls++; 1.0 }
+        val result = SpeedTestPlan.run(false, { true }, { true }, { false }) { _, _, _ -> calls++; 1.0 }
         assertEquals(SpeedStatus.NO_CELLULAR, result.status)
         assertEquals(0, calls)
         assertNull(result.downloadMbps)
     }
 
     @Test fun partialFailureIsNotReportedAsZeroOrHiddenByOtherDirection() {
-        val result = SpeedTestPlan.run(true, { true }, { true }, { false }) { direction, _ ->
+        val result = SpeedTestPlan.run(true, { true }, { true }, { false }) { direction, _, _ ->
             if (direction == SpeedDirection.DOWNLOAD) throw java.io.IOException() else 12.0
         }
         assertEquals(SpeedStatus.COMPLETED, result.status)
@@ -40,7 +54,7 @@ class SpeedTestPlanTest {
 
     @Test fun networkChangeDiscardsAllResults() {
         var same = true
-        val result = SpeedTestPlan.run(true, { same }, { true }, { false }) { direction, check ->
+        val result = SpeedTestPlan.run(true, { same }, { true }, { false }) { direction, _, check ->
             if (direction == SpeedDirection.UPLOAD) { same = false; check() }
             50.0
         }
@@ -51,7 +65,7 @@ class SpeedTestPlanTest {
 
     @Test fun lowBatteryStopsEvenBetweenTransfers() {
         var ok = true
-        val result = SpeedTestPlan.run(true, { true }, { ok }, { false }) { _, _ ->
+        val result = SpeedTestPlan.run(true, { true }, { ok }, { false }) { _, _, _ ->
             ok = false
             30.0
         }
@@ -61,13 +75,13 @@ class SpeedTestPlanTest {
 
     @Test fun cancellationIsNotSwallowed() {
         try {
-            SpeedTestPlan.run(true, { true }, { true }, { true }) { _, _ -> 10.0 }
+            SpeedTestPlan.run(true, { true }, { true }, { true }) { _, _, _ -> 10.0 }
             fail("cancellation must propagate")
         } catch (_: CancellationException) { }
     }
 
     @Test fun rejectsNonFiniteAndNonPositiveResults() {
-        val result = SpeedTestPlan.run(true, { true }, { true }, { false }) { direction, _ ->
+        val result = SpeedTestPlan.run(true, { true }, { true }, { false }) { direction, _, _ ->
             if (direction == SpeedDirection.DOWNLOAD) Double.NaN else 0.0
         }
         assertNull(result.downloadMbps)
