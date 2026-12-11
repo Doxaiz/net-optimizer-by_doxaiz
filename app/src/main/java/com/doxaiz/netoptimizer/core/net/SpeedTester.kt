@@ -135,23 +135,13 @@ class SpeedTester(private val context: Context) {
                 if (now - start > MAX_TRANSFER_NANOS) throw java.io.IOException("Transfer deadline")
             }
             if (direction == SpeedDirection.DOWNLOAD) {
-                if (conn.responseCode != HttpURLConnection.HTTP_OK) return null
-                if (conn.contentEncoding != null && !conn.contentEncoding.equals("identity", ignoreCase = true)) return null
+                val status = conn.responseCode
                 val declared = conn.contentLengthLong
-                if (declared >= 0 && declared != count.toLong()) return null
-                var received = 0
-                conn.inputStream.use { input ->
-                    while (received < count) {
-                        checkDeadline()
-                        val n = input.read(buffer, 0, minOf(buffer.size, count - received))
-                        if (n < 0) break
-                        received += n
-                        probe?.onBytes(n)
-                    }
-                    if (received != count) return null
-                    // With no Content-Length, reject excess data rather than reporting a partial response.
-                    if (declared < 0 && input.read() != -1) return null
+                if (!DownloadProgress.acceptsHeaders(status, conn.contentEncoding, declared, count)) return null
+                val complete = conn.inputStream.use { input ->
+                    DownloadProgress.read(input, buffer, count, declared, ::checkDeadline) { probe?.onBytes(it) }
                 }
+                if (!complete) return null
             } else {
                 conn.outputStream.use { output ->
                     UploadProgress.write(output, buffer, count, ::checkDeadline) { probe?.onBytes(it) }
