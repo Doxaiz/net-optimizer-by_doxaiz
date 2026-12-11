@@ -1,4 +1,5 @@
 import importlib.util
+import subprocess
 import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -10,6 +11,19 @@ spec.loader.exec_module(audit)
 
 def node(**attrs):
     return SimpleNamespace(attrib=attrs)
+
+
+class AdbTimeoutTest(unittest.TestCase):
+    def test_adb_has_a_bounded_wait(self):
+        with patch.object(audit.subprocess, "run", return_value=SimpleNamespace(stdout="ok")) as run:
+            self.assertEqual("ok", audit.adb("shell", "pidof", "example"))
+        self.assertEqual(audit.ADB_TIMEOUT_SECONDS, run.call_args.kwargs["timeout"])
+
+    def test_timeout_fails_even_when_exit_status_check_is_disabled(self):
+        error = subprocess.TimeoutExpired(["adb"], audit.ADB_TIMEOUT_SECONDS)
+        with patch.object(audit.subprocess, "run", side_effect=error):
+            with self.assertRaisesRegex(RuntimeError, "adb shell pidof timed out"):
+                audit.adb("shell", "pidof", "example", check=False)
 
 
 class ScrollToActionTest(unittest.TestCase):

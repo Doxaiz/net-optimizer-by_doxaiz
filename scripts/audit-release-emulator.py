@@ -14,9 +14,19 @@ import xml.etree.ElementTree as ET
 PACKAGE = "com.doxaiz.netoptimizer"
 
 
+# A frozen emulator/adb must fail a test rather than silently hang until CI cancels it.
+ADB_TIMEOUT_SECONDS = 90
+
+
 def adb(*args, check=True):
-    return subprocess.run(["adb", *args], text=True, stdout=subprocess.PIPE,
-                          stderr=subprocess.STDOUT, check=check).stdout
+    try:
+        return subprocess.run(["adb", *args], text=True, stdout=subprocess.PIPE,
+                              stderr=subprocess.STDOUT, check=check,
+                              timeout=ADB_TIMEOUT_SECONDS).stdout
+    except subprocess.TimeoutExpired as error:
+        # Keep the error concise; some commands can contain device-specific data.
+        command = " ".join(args[:2])
+        raise RuntimeError(f"adb {command} timed out after {ADB_TIMEOUT_SECONDS}s") from error
 
 
 def install(path, replace=False):
