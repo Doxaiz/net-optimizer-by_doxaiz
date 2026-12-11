@@ -34,6 +34,13 @@ class SessionProgressTest {
         assertTrue(progress.history.isEmpty())
     }
 
+    @Test fun invalidNegativeLatencyCannotBeRecordedAsMissing() {
+        assertThrows(IllegalArgumentException::class.java) { SessionProgress().addCompleted(-2, 6, 0) }
+        assertThrows(IllegalArgumentException::class.java) { SessionProgress().addCompleted(-1, 6, 1) }
+        assertThrows(IllegalArgumentException::class.java) { SessionProgress().addCompleted(0, 6, 0) }
+        assertEquals(0, SessionProgress().addCompleted(0, 6, 1).averageLatency())
+    }
+
     @Test fun repeatedPauseAndResumeDoNotDoubleCountTime() {
         val running = SessionProgress().resume(1_000).resume(2_000)
         val paused = running.pause(3_000).pause(9_000)

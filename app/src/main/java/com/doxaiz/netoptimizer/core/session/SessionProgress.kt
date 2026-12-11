@@ -23,7 +23,7 @@ data class SessionProgress(
 
     fun addCompleted(averageMs: Int, attemptsMade: Int, successes: Int): SessionProgress {
         require(attemptsMade > 0 && successes in 0..attemptsMade)
-        require((averageMs >= 0) == (successes > 0))
+        require(if (successes == 0) averageMs == -1 else averageMs >= 0)
         val hasLatency = averageMs >= 0
         // The persisted percentage multiplies failures by 100. Refuse overflow rather than
         // saving a corrupt draft or reporting a negative failure percentage.

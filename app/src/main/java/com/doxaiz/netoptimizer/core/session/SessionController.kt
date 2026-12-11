@@ -259,7 +259,9 @@ class SessionController(
         state = state.copy(phase = SessionPhase.SAVING, message = "Сохраняем…")
         val signal = monitor.state.value
         // Stored rows have no timestamp/quality flag: do not turn uncertain cell data into facts.
-        val cellFresh = SignalFreshness.status(signal.observedAtElapsedMs, signal.modemAtElapsedMs, foregroundSinceMs, SystemClock.elapsedRealtime()) == SignalFreshnessStatus.FRESH
+        val savedAtElapsedMs = SystemClock.elapsedRealtime()
+        val cellFresh = SignalFreshness.status(signal.observedAtElapsedMs, signal.modemAtElapsedMs, foregroundSinceMs, savedAtElapsedMs) == SignalFreshnessStatus.FRESH
+        val operator = SessionSignalPolicy.operatorAtSave(signal.operator, signal.operatorObservedAtElapsedMs, foregroundSinceMs, savedAtElapsedMs)
         scope.launch {
             var saved = false
             try {
@@ -270,7 +272,7 @@ class SessionController(
                     avgPingMs = snapshot.progress.averageLatency(), maxPingMs = snapshot.progress.maxLatency,
                     lossPercent = snapshot.progress.failedPercent(), avgSpeedMbps = -1.0,
                     dropsCount = -1, avgRsrp = if (cellFresh) signal.rsrp else 0, band = if (cellFresh) signal.band else "—",
-                    dnsName = "Не определён", operator = signal.operator,
+                    dnsName = "Не определён", operator = operator,
                     pingHistory = snapshot.progress.history.joinToString(",")
                 ))
                 saved = true

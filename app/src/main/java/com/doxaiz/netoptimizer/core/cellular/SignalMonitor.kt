@@ -29,6 +29,7 @@ import java.util.concurrent.Executor
 /** Живое состояние сотовой сети */
 data class SignalState(
     val operator: String = "—",
+    val operatorObservedAtElapsedMs: Long? = null, // independent of cell-info timestamps
     val networkType: String = "—",
     val rsrp: Int = 0,          // dBm
     val observedAtElapsedMs: Long? = null, // polling completion, not necessarily modem sample time
@@ -135,12 +136,19 @@ class SignalMonitor(private val context: Context) {
 
     private fun updateOperator() {
         try {
-            val manager = telephony ?: run { _state.value = _state.value.copy(operator = "—"); return }
-            val mccMnc = (manager.networkOperator ?: "").ifEmpty { manager.simOperator ?: "" }
+            val manager = telephony ?: run {
+                _state.value = _state.value.copy(operator = "—", operatorObservedAtElapsedMs = null)
+                return
+            }
+            // A SIM's home operator is not evidence of the currently registered network,
+            // especially in roaming. This is still the default telephony subscription.
+            val mccMnc = manager.networkOperator.orEmpty()
             val profile = CarrierProfiles.find(mccMnc)
-            val operator = profile?.name ?: manager.networkOperatorName?.takeIf { it.isNotEmpty() } ?: "—"
-            _state.value = _state.value.copy(operator = operator)
-        } catch (_: Exception) { _state.value = _state.value.copy(operator = "—") }
+            val operator = profile?.name ?: manager.networkOperatorName?.takeIf { it.isNotBlank() } ?: "—"
+            _state.value = _state.value.copy(operator = operator, operatorObservedAtElapsedMs = SystemClock.elapsedRealtime())
+        } catch (_: Exception) {
+            _state.value = _state.value.copy(operator = "—", operatorObservedAtElapsedMs = null)
+        }
     }
 
     private fun clearCell(hasPermission: Boolean) {
