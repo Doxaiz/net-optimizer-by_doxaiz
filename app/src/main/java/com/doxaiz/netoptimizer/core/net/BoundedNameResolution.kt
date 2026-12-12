@@ -24,18 +24,23 @@ internal class BoundedNameResolution(maxOutstanding: Int) {
         return suspendCancellableCoroutine { continuation ->
             try {
                 Dispatchers.IO.dispatch(EmptyCoroutineContext, Runnable {
-                    try {
+                    var cancelled: CancellationException? = null
+                    val result = try {
                         if (!continuation.isActive) return@Runnable
-                        val result = lookup()
-                        if (continuation.isActive) continuation.resume(result)
+                        lookup()
                     } catch (e: CancellationException) {
-                        if (continuation.isActive) continuation.cancel(e)
+                        cancelled = e
+                        null
                     } catch (_: Exception) {
-                        if (continuation.isActive) continuation.resume(null)
+                        null
                     } finally {
-                        // Even if the caller has left, keep the slot until the blocking
-                        // system call actually returns. Cancellation cannot stop it.
+                        // Keep the slot until the system call returns, but release it
+                        // before waking the caller so its next lookup can reuse it.
                         slots.release()
+                    }
+                    if (continuation.isActive) {
+                        val error = cancelled
+                        if (error != null) continuation.cancel(error) else continuation.resume(result)
                     }
                 })
             } catch (_: Exception) {

@@ -38,7 +38,9 @@ fun main() = runBlocking {
             value
         }
         check(recovered == "ok" && published.get() == 0)
-        check(resolver.resolve<String> { throw IllegalStateException() } == null)
+        var failingLookupCalled = false
+        check(resolver.resolve<String> { failingLookupCalled = true; throw IllegalStateException() } == null)
+        check(failingLookupCalled) { "completed lookup had not released its slot" }
         println("Slot recovered after the blocked lookup returned; late results stayed hidden")
     } finally {
         firstRelease.countDown()

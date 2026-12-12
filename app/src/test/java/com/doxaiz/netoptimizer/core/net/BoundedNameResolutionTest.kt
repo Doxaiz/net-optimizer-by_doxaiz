@@ -18,7 +18,9 @@ class BoundedNameResolutionTest {
     @Test fun returnsValuesAndFailsClosedOnLookupError() = runBlocking {
         val resolver = BoundedNameResolution(1)
         assertEquals("address", resolver.resolve { "address" })
-        assertNull(resolver.resolve<String> { throw IllegalStateException() })
+        var called = false
+        assertNull(resolver.resolve<String> { called = true; throw IllegalStateException() })
+        assertTrue("the prior call must release its slot before resuming", called)
     }
 
     @Test fun cancellationReturnsWithoutWaitingButKeepsTheSlotUntilSystemCallFinishes() = runBlocking {
@@ -53,6 +55,7 @@ class BoundedNameResolutionTest {
             resolver.resolve<String> { throw CancellationException("cancelled") }
             fail("cancellation must propagate")
         } catch (_: CancellationException) { }
+        assertEquals("recovered", resolver.resolve { "recovered" })
     }
 
     @Test fun rejectsInvalidLimit() {
