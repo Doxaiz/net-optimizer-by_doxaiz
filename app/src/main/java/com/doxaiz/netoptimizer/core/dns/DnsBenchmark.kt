@@ -12,7 +12,6 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import com.doxaiz.netoptimizer.core.net.CellularNetwork
 import java.util.concurrent.atomic.AtomicBoolean
-import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetSocketAddress
 
@@ -88,16 +87,7 @@ class DnsBenchmark(private val context: android.content.Context) {
         val socket = try { DatagramSocket() } catch (_: Exception) { return -1 }
         return try {
             network.bindSocket(socket)
-            socket.soTimeout = 1500
-            val query = DnsWire.query()
-            socket.connect(InetSocketAddress(ip, 53))
-            val start = System.nanoTime()
-            socket.send(DatagramPacket(query, query.size, InetSocketAddress(ip, 53)))
-            val buf = ByteArray(512)
-            val response = DatagramPacket(buf, buf.size)
-            socket.receive(response)
-            if (!DnsWire.validResponse(query, buf, response.length)) return -1
-            ((System.nanoTime() - start) / 1_000_000).toInt()
+            DnsUdpProbe.measure(socket, InetSocketAddress(ip, 53))
         } catch (_: Exception) {
             -1
         } finally {
