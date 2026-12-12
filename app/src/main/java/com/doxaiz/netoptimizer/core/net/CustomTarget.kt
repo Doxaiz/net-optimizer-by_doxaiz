@@ -13,6 +13,7 @@ object CustomTarget {
 
         val host = if (input.contains(':')) {
             val address = if (input.startsWith('[') && input.endsWith(']')) input.substring(1, input.length - 1) else input
+            if ('.' in address && !strictIpv4(address.substringAfterLast(':'))) return null
             try {
                 // URI validates IPv6 syntax without resolving a hostname.
                 URI("http://[$address]/").host ?: return null
@@ -25,11 +26,24 @@ object CustomTarget {
             if (ascii.length > 253 || ascii.isEmpty()) return null
             val labels = ascii.removeSuffix(".").split('.')
             if (labels.any { it.isEmpty() || it.length > 63 || it.startsWith('-') || it.endsWith('-') }) return null
-            if (ascii.all { it.isDigit() || it == '.' }) {
-                if (labels.size != 4 || labels.any { it.length > 3 || (it.toIntOrNull() ?: 256) > 255 }) return null
-            }
+            // Some resolvers accept legacy IPv4 forms (octal, hexadecimal, shortened).
+            // Never pass these ambiguous numeric-looking targets as DNS names.
+            if (labels.all(::numericAddressPart) && !strictIpv4(ascii)) return null
             ascii
         }
         return PingTarget("Своя цель", host, port, "TCP")
+    }
+
+    private fun numericAddressPart(label: String): Boolean =
+        label.all { it in '0'..'9' } ||
+            (label.length > 2 && label.startsWith("0x", ignoreCase = true) &&
+                label.drop(2).all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' })
+
+    private fun strictIpv4(input: String): Boolean {
+        val parts = input.split('.')
+        return parts.size == 4 && parts.all { part ->
+            part.isNotEmpty() && part.length <= 3 && (part.length == 1 || part[0] != '0') &&
+                part.all { it in '0'..'9' } && (part.toIntOrNull() ?: 256) <= 255
+        }
     }
 }

@@ -513,7 +513,7 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
             title = { Text("Адрес для сравнения") },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Укажите домен или IP и TCP-порт. Это не пинг игрового UDP-сервера.", style = MaterialTheme.typography.bodySmall)
+                    Text("Укажите домен или IP и TCP-порт. IPv4 — без ведущих нулей. Это не пинг игрового UDP-сервера.", style = MaterialTheme.typography.bodySmall)
                     OutlinedTextField(value = endpointDraftHost, onValueChange = { endpointDraftHost = it },
                         label = { Text("Домен или IP") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = endpointDraftPort, onValueChange = { endpointDraftPort = it },

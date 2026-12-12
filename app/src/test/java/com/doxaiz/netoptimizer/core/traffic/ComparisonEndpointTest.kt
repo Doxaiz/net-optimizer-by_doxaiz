@@ -14,7 +14,7 @@ class ComparisonEndpointTest {
     }
 
     @Test fun neverSubstitutesDefaultForInvalidInput() {
-        for ((host, port) in listOf("" to "443", "example.com" to "", "https://example.com" to "443", "999.1.1.1" to "443", "[2001:db8::gg]" to "443", "example.com" to "0", "example.com" to "65536")) {
+        for ((host, port) in listOf("" to "443", "example.com" to "", "https://example.com" to "443", "999.1.1.1" to "443", "010.0.0.1" to "443", "0x7f.1" to "443", "[2001:db8::gg]" to "443", "example.com" to "0", "example.com" to "65536")) {
             assertNull("$host:$port", ComparisonEndpoint.parse(host, port))
         }
     }
