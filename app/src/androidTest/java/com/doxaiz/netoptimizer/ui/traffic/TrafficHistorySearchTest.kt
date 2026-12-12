@@ -12,6 +12,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.doxaiz.netoptimizer.core.traffic.MobileRate
+import com.doxaiz.netoptimizer.core.net.NetworkConditions
+import com.doxaiz.netoptimizer.core.net.NetworkConditionSnapshot
 import com.doxaiz.netoptimizer.core.traffic.MobileRateObservation
 import com.doxaiz.netoptimizer.core.traffic.MobileRateFreshness
 import org.junit.Assert.assertEquals
@@ -73,9 +75,22 @@ class TrafficHistorySearchTest {
                 Column { MobileLoadGuidance(details.value) }
             }
         }
-        compose.onNodeWithText("Пики — средние за разные интервалы, не мгновенная скорость. Это общий мобильный трафик, не скорость тарифа или отдельного приложения.").assertIsDisplayed()
+        compose.onNodeWithText("Пики — средние за интервалы, которые могут различаться, не мгновенная скорость. Это общий мобильный трафик, не скорость тарифа или отдельного приложения.").assertIsDisplayed()
         compose.onNodeWithText("Раздача может учитываться по-разному. Причина изменений неизвестна; при всплеске приостановите ненужные загрузки и повторите замер.").assertDoesNotExist()
         compose.runOnIdle { details.value = true }
         compose.onNodeWithText("Раздача может учитываться по-разному. Причина изменений неизвестна; при всплеске приостановите ненужные загрузки и повторите замер.").assertIsDisplayed()
+    }
+    @Test fun staleNetworkConditionsNoLongerLookCurrent() {
+        val now = mutableStateOf(12_000L)
+        val foreground = mutableStateOf(true)
+        val conditions = NetworkConditions(true, false, true, true, true, false, true, 12_000, 3_000)
+        val snapshot = NetworkConditionSnapshot(42, conditions, 12_000)
+        compose.setContent { Column { TrafficNetworkConditions(snapshot, foreground.value, now.value, details = false) } }
+        compose.onNodeWithText("Android не сообщает об ограничениях сети.").assertIsDisplayed()
+        compose.runOnIdle { now.value = 22_001L }
+        compose.onNodeWithText("Android не сообщает об ограничениях сети.").assertDoesNotExist()
+        compose.onNodeWithText("Условия сети устарели. Ожидаем обновление.").assertIsDisplayed()
+        compose.runOnIdle { foreground.value = false }
+        compose.onNodeWithText("Условия сети устарели. Ожидаем обновление.").assertDoesNotExist()
     }
 }

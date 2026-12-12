@@ -32,5 +32,12 @@ fun main() {
     val snapshot = NetworkConditionSnapshot(1, base.copy(validated = false), 1_000)
     check(snapshot.reliableFor(1, 999, 1_000) == false)
     check(snapshot.reliableFor(2, 999, 1_000) == null)
+    check(snapshot.isFresh(1_000))
+    check(snapshot.isFresh(11_000))
+    check(!snapshot.isFresh(11_001))
+    check(!snapshot.isFresh(999))
+    check(!snapshot.copy(observedAtElapsedMs = -1).isFresh(0))
+    check(!(null as NetworkConditionSnapshot?).isFresh(1_000))
+    println("Freshness boundaries: recent, expired, future and missing observations verified")
     println("128 synthetic network states: comparison policy unchanged, status reasons and bandwidth wording verified")
 }

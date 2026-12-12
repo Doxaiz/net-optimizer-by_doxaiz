@@ -54,6 +54,7 @@ import com.doxaiz.netoptimizer.ui.components.StatusPill
 import com.doxaiz.netoptimizer.ui.components.PillTone
 import com.doxaiz.netoptimizer.core.net.NetworkConditionSnapshot
 import com.doxaiz.netoptimizer.core.net.reliableFor
+import com.doxaiz.netoptimizer.core.net.isFresh
 import com.doxaiz.netoptimizer.core.traffic.MobileLoadComparison
 import com.doxaiz.netoptimizer.core.traffic.MobileLoadFailure
 import com.doxaiz.netoptimizer.core.traffic.TrafficMonitor
@@ -118,8 +119,23 @@ internal fun TrafficHistorySearch(query: String, resultCount: Int, onQueryChange
 }
 
 @Composable
+internal fun TrafficNetworkConditions(snapshot: NetworkConditionSnapshot?, foreground: Boolean, nowElapsedMs: Long, details: Boolean) {
+    if (!foreground || snapshot == null) return
+    if (!snapshot.isFresh(nowElapsedMs)) {
+        Text("Условия сети устарели. Ожидаем обновление.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        return
+    }
+    val verdict = NetworkConditionPolicy.verdict(snapshot.conditions)
+    Text(verdict.headline, style = MaterialTheme.typography.bodySmall,
+        color = if (verdict.level == NetworkConditionLevel.GOOD) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error)
+    if (details) verdict.details.forEach { line ->
+        Text("• " + line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
 internal fun MobileLoadGuidance(details: Boolean) {
-    Text("Пики — средние за разные интервалы, не мгновенная скорость. Это общий мобильный трафик, не скорость тарифа или отдельного приложения.",
+    Text("Пики — средние за интервалы, которые могут различаться, не мгновенная скорость. Это общий мобильный трафик, не скорость тарифа или отдельного приложения.",
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (details) Text("Раздача может учитываться по-разному. Причина изменений неизвестна; при всплеске приостановите ненужные загрузки и повторите замер.",
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -213,7 +229,19 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
     }?.rate
     var loadResult by remember { mutableStateOf<MobileLoadResult?>(null) }
     var networkSnapshot by remember { mutableStateOf<NetworkConditionSnapshot?>(null) }
-    val networkVerdict = networkSnapshot?.conditions?.let { NetworkConditionPolicy.verdict(it) }
+    var networkSnapshotClock by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
+    LaunchedEffect(foreground, networkSnapshot) {
+        if (foreground && networkSnapshot != null) {
+            do {
+                networkSnapshotClock = SystemClock.elapsedRealtime()
+                if (!networkSnapshot.isFresh(networkSnapshotClock)) break
+                delay(1_000)
+            } while (true)
+        }
+    }
+    val freshNetworkSnapshot = networkSnapshot?.takeIf {
+        foreground && it.isFresh(maxOf(networkSnapshotClock, SystemClock.elapsedRealtime()))
+    }
     val trafficListState = rememberLazyListState()
     LaunchedEffect(loadResult, foreground) {
         // Refresh while visible: network capabilities can change after the result is shown.
@@ -859,13 +887,7 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
                     }
                     MobileRateValue(rate, stale = foreground && rateObservation != null && rate == null)
                     Text(if (details) "Среднее между двумя снимками, обычно за 2 секунды. Все мобильные интерфейсы, не отдельные приложения; раздача может учитываться по-разному." else "Среднее за последний интервал: все мобильные интерфейсы, не отдельные приложения.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    networkVerdict?.let { verdict ->
-                        Text(verdict.headline, style = MaterialTheme.typography.bodySmall,
-                            color = if (verdict.level == NetworkConditionLevel.GOOD) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error)
-                        if (details) verdict.details.forEach { line ->
-                            Text("• " + line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
+                    TrafficNetworkConditions(networkSnapshot, foreground, maxOf(networkSnapshotClock, SystemClock.elapsedRealtime()), details)
                     if (loadMeasuring) {
                         LinearProgressIndicator(Modifier.fillMaxWidth())
                         TextButton(onClick = { loadSequence++; loadJob?.cancel(); loadJob = null; loadMeasuring = false; loadResult = null }) { Text("Отменить замер нагрузки") }
@@ -892,7 +914,7 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
                             Text("Наибольшая средняя за короткий интервал: ↓ ${formatRate(sample.peakReceived.bytesPerSecond)} (${"%.1f".format(sample.peakReceived.durationMs / 1000.0)} с) · ↑ ${formatRate(sample.peakSent.bytesPerSecond)} (${"%.1f".format(sample.peakSent.durationMs / 1000.0)} с)", style = MaterialTheme.typography.bodySmall)
                             previousLoad?.let { before ->
                                 MobileLoadComparisonText(before, sample, maxOf(loadComparisonClock, SystemClock.elapsedRealtime()),
-                                    if (foreground) networkSnapshot.reliableFor(sample.last.networkId, sample.last.elapsedMs, SystemClock.elapsedRealtime()) else null)
+                                    if (foreground) freshNetworkSnapshot.reliableFor(sample.last.networkId, sample.last.elapsedMs, maxOf(networkSnapshotClock, SystemClock.elapsedRealtime())) else null)
                             }
                             MobileLoadGuidance(details)
                         }

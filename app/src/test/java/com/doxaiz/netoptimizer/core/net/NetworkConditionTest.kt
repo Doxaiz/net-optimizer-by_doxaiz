@@ -10,6 +10,17 @@ class NetworkConditionTest {
         downstreamKbps = 12_000, upstreamKbps = 3_000
     )
 
+    @Test fun freshnessRejectsExpiredMissingAndFutureObservations() {
+        val snapshot = NetworkConditionSnapshot(42L, good, 12_000)
+        assertTrue(snapshot.isFresh(12_000))
+        assertTrue(snapshot.isFresh(22_000))
+        assertFalse(snapshot.isFresh(22_001))
+        assertFalse(snapshot.isFresh(11_999))
+        assertFalse(snapshot.copy(observedAtElapsedMs = -1).isFresh(0))
+        val missing: NetworkConditionSnapshot? = null
+        assertFalse(missing.isFresh(12_000))
+    }
+
     @Test fun conditionsOnlyApplyToTheirOwnNetworkAndRecentPostSampleSnapshots() {
         val snapshot = NetworkConditionSnapshot(42L, good, observedAtElapsedMs = 12_000)
         assertEquals(true, snapshot.reliableFor(42L, 11_000, 12_000))

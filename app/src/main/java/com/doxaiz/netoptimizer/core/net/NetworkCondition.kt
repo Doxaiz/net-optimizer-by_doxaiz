@@ -26,6 +26,12 @@ internal data class NetworkConditionSnapshot(
     val observedAtElapsedMs: Long
 )
 
+/** A snapshot is an observation, not a continuous guarantee of connectivity. */
+internal fun NetworkConditionSnapshot?.isFresh(nowElapsedMs: Long): Boolean {
+    val observed = this?.observedAtElapsedMs ?: return false
+    return observed >= 0 && nowElapsedMs >= observed && nowElapsedMs - observed <= MAX_CONDITION_SNAPSHOT_AGE_MS
+}
+
 internal enum class NetworkConditionLevel { GOOD, CAUTION, UNUSABLE }
 
 /**
@@ -34,8 +40,7 @@ internal enum class NetworkConditionLevel { GOOD, CAUTION, UNUSABLE }
  */
 internal fun NetworkConditionSnapshot?.reliableFor(networkHandle: Long, sampleEndMs: Long, nowElapsedMs: Long): Boolean? {
     if (this == null || this.networkHandle != networkHandle || sampleEndMs < 0 ||
-        observedAtElapsedMs < sampleEndMs || nowElapsedMs < observedAtElapsedMs ||
-        nowElapsedMs - observedAtElapsedMs > MAX_CONDITION_SNAPSHOT_AGE_MS) return null
+        observedAtElapsedMs < sampleEndMs || !isFresh(nowElapsedMs)) return null
     return NetworkConditionPolicy.verdict(conditions).level != NetworkConditionLevel.UNUSABLE
 }
 
