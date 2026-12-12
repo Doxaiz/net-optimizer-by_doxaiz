@@ -112,6 +112,17 @@ class PingMeasurementPlanTest {
         assertEquals(0, result.attemptsMade)
     }
 
+    @Test fun cancellationDuringResolutionNeverStartsAConnection() = runBlocking {
+        var connects = 0
+        try {
+            PingMeasurementPlan.run<String>(target, 3, { true }, { true },
+                { throw CancellationException("resolution cancelled") }, { connects++; 10 })
+            fail("Expected cancellation")
+        } catch (_: CancellationException) {
+            assertEquals(0, connects)
+        }
+    }
+
     @Test fun neverStartsResolutionWhenSafetyFailsAndPreservesCancellation() = runBlocking {
         var resolved = false
         val stopped = PingMeasurementPlan.run(target, 3, { false }, { true }, { resolved = true; "address" }, { 10 })

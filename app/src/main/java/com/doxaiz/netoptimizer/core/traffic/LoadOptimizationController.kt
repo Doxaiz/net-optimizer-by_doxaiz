@@ -10,6 +10,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.doxaiz.netoptimizer.core.net.CellularNetwork
+import com.doxaiz.netoptimizer.core.net.NetworkNameResolution
 import com.doxaiz.netoptimizer.core.net.PingResultValidity
 import com.doxaiz.netoptimizer.core.net.validity
 import com.doxaiz.netoptimizer.core.net.PingTarget
@@ -95,10 +96,8 @@ internal class LoadOptimizationController(private val context: Context, private 
         }
         measurement = scope.launch {
             try {
-                val address = withContext(Dispatchers.IO) {
-                    try { initial.getAllByName(selectedTarget.host).firstOrNull()?.hostAddress }
-                    catch (e: CancellationException) { throw e }
-                    catch (_: Exception) { null }
+                val address = NetworkNameResolution.resolve {
+                    initial.getAllByName(selectedTarget.host).firstOrNull()?.hostAddress
                 }
                 if (!valid(currentGuard, initial)) return@launch
                 if (address == null) {

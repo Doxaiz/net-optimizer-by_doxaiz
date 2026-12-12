@@ -82,11 +82,7 @@ class PingTester(private val context: android.content.Context) {
                 PingMeasurementPlan.run(target, attempts,
                     sameNetwork = { guard.valid(CellularNetwork.active(context)) },
                     batteryOk = { CellularNetwork.batteryOk(context) },
-                    resolve = {
-                        try { network.getAllByName(target.host).firstOrNull() }
-                        catch (e: kotlinx.coroutines.CancellationException) { throw e }
-                        catch (_: Exception) { null }
-                    },
+                    resolve = { NetworkNameResolution.resolve { network.getAllByName(target.host).firstOrNull() } },
                     connect = { address -> connectOnce(network, address, target.port) },
                     betweenAttempts = { if (intervalMs > 0) delay(intervalMs) },
                     onProgress = onProgress)
