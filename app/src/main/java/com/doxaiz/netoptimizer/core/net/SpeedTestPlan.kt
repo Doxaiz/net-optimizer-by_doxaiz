@@ -12,7 +12,7 @@ data class SpeedResult(
     val completedAtElapsedMs: Long? = null,
     val mode: SpeedTestMode? = null
 )
-enum class SpeedStatus { COMPLETED, NO_CELLULAR, NETWORK_CHANGED, LOW_BATTERY }
+enum class SpeedStatus { COMPLETED, NO_CELLULAR, NETWORK_CHANGED, LOW_BATTERY, BUSY }
 enum class SpeedDirection { DOWNLOAD, UPLOAD }
 
 /** Pure orchestration, independently testable without a modem. */

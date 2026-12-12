@@ -8,7 +8,7 @@ class SpeedDiagnosticsTest {
         SpeedResult(down, up, SpeedStatus.COMPLETED, latency, networkHandle = 42, completedAtElapsedMs = 1_000, mode = SpeedTestMode.FULL)
 
     @Test fun interruptedTestsNeverProduceDiagnosticHintsOrComparison() {
-        for (status in listOf(SpeedStatus.LOW_BATTERY, SpeedStatus.NETWORK_CHANGED, SpeedStatus.NO_CELLULAR)) {
+        for (status in listOf(SpeedStatus.LOW_BATTERY, SpeedStatus.NETWORK_CHANGED, SpeedStatus.NO_CELLULAR, SpeedStatus.BUSY)) {
             val stopped = SpeedResult(1.0, 0.5, status)
             assertTrue(SpeedDiagnostics.hints(stopped).isEmpty())
             assertNull(SpeedDiagnostics.difference(stopped, result(), 1_000))

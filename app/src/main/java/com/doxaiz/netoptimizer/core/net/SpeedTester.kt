@@ -6,7 +6,6 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.SystemClock
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.suspendCancellableCoroutine
 import java.net.HttpURLConnection
 import java.net.Socket
 import java.net.InetAddress
@@ -17,24 +16,24 @@ import java.util.concurrent.CancellationException
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.EmptyCoroutineContext
-import kotlin.coroutines.resume
 
 /** Foreground-only, bounded transfers to Cloudflare, bound to the original cellular network. */
 class SpeedTester(private val context: Context) {
-    suspend fun test(mode: SpeedTestMode = SpeedTestMode.ECONOMY): SpeedResult = suspendCancellableCoroutine { continuation ->
+    suspend fun test(mode: SpeedTestMode = SpeedTestMode.ECONOMY): SpeedResult {
         val cancelled = AtomicBoolean(false)
         val connection = AtomicReference<HttpURLConnection?>(null)
         val probeSocket = AtomicReference<Socket?>(null)
-        continuation.invokeOnCancellation {
-            cancelled.set(true)
-            // Disconnect off the main thread: a vendor's socket implementation can block.
-            Dispatchers.IO.dispatch(EmptyCoroutineContext, Runnable {
-                try { probeSocket.get()?.close() } catch (_: Exception) { }
-                connection.get()?.disconnect()
-            })
-        }
-        Dispatchers.IO.dispatch(EmptyCoroutineContext, Runnable {
-            try {
+        return workers.run(
+            onFull = { SpeedResult(null, null, SpeedStatus.BUSY) },
+            onCancel = {
+                cancelled.set(true)
+                // Disconnect off the main thread: a vendor's socket implementation can block.
+                Dispatchers.IO.dispatch(EmptyCoroutineContext, Runnable {
+                    try { probeSocket.get()?.close() } catch (_: Exception) { }
+                    try { connection.get()?.disconnect() } catch (_: Exception) { }
+                })
+            },
+            work = {
                 val network = CellularNetwork.active(context)
                 val manager = context.getSystemService(ConnectivityManager::class.java)
                 val changed = AtomicBoolean(false)
@@ -80,14 +79,9 @@ class SpeedTester(private val context: Context) {
                     networkHandle = network?.networkHandle,
                     completedAtElapsedMs = SystemClock.elapsedRealtime()
                 ) else result
-                if (continuation.isActive) continuation.resume(completed)
-            } catch (e: CancellationException) {
-                // An unexpected worker interruption must not leave an active caller waiting forever.
-                if (continuation.isActive) continuation.cancel(e)
-            } catch (e: Exception) {
-                if (continuation.isActive) continuation.resumeWith(Result.failure(e))
+                completed
             }
-        })
+        )
     }
 
     private fun transfer(
@@ -194,6 +188,8 @@ class SpeedTester(private val context: Context) {
     }
 
     companion object {
+        // Includes callers that were cancelled while a vendor I/O call is still blocked.
+        private val workers = BoundedSpeedWorkers(2)
         private const val MAX_TRANSFER_MILLIS = 45_000L
         private const val MAX_TRANSFER_NANOS = MAX_TRANSFER_MILLIS * 1_000_000L
     }
