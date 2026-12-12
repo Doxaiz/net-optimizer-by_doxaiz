@@ -40,6 +40,8 @@ import com.doxaiz.netoptimizer.core.traffic.StopPolicy
 import com.doxaiz.netoptimizer.core.traffic.StopResult
 import com.doxaiz.netoptimizer.core.traffic.StopTarget
 import com.doxaiz.netoptimizer.core.traffic.MobileRate
+import com.doxaiz.netoptimizer.core.traffic.MobileRateObservation
+import com.doxaiz.netoptimizer.core.traffic.MobileRateFreshness
 import com.doxaiz.netoptimizer.core.traffic.MobileLoadResult
 import com.doxaiz.netoptimizer.core.traffic.MobileLoadSample
 import com.doxaiz.netoptimizer.core.traffic.MobileLoadComparisonReportBuilder
@@ -116,6 +118,15 @@ internal fun TrafficHistorySearch(query: String, resultCount: Int, onQueryChange
 }
 
 @Composable
+internal fun MobileRateValue(rate: MobileRate?, stale: Boolean) {
+    Text(if (rate != null) "↓ ${formatRate(rate.rxBytesPerSecond)}  ·  ↑ ${formatRate(rate.txBytesPerSecond)}" else "Нет данных",
+        style = MaterialTheme.typography.headlineSmall,
+        color = if (rate != null) AccentCyan else MaterialTheme.colorScheme.onSurfaceVariant)
+    if (rate == null && stale) Text("Последний опрос устарел. Ждём обновления.",
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
 fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRequested: Boolean = false, onRequestConsumed: () -> Unit = {}) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     val details = expert || expanded
@@ -177,8 +188,21 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
         }
     }
     var foreground by remember(lifecycle) { mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) }
-    var rate by remember { mutableStateOf<MobileRate?>(null) }
+    var rateObservation by remember { mutableStateOf<MobileRateObservation?>(null) }
+    var rateClock by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
     var history by remember { mutableStateOf<List<MobileRate>>(emptyList()) }
+    LaunchedEffect(foreground, rateObservation) {
+        if (foreground && rateObservation != null) {
+            do {
+                rateClock = SystemClock.elapsedRealtime()
+                if (!MobileRateFreshness.isFresh(rateObservation, rateClock)) break
+                delay(1_000)
+            } while (true)
+        }
+    }
+    val rate = rateObservation?.takeIf {
+        foreground && MobileRateFreshness.isFresh(it, maxOf(rateClock, SystemClock.elapsedRealtime()))
+    }?.rate
     var loadResult by remember { mutableStateOf<MobileLoadResult?>(null) }
     var networkSnapshot by remember { mutableStateOf<NetworkConditionSnapshot?>(null) }
     val networkVerdict = networkSnapshot?.conditions?.let { NetworkConditionPolicy.verdict(it) }
@@ -283,11 +307,16 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
         globalDataSaver = if (foreground && shizukuReady) ShizukuManager.globalDataSaverEnabled() else null
     }
     LaunchedEffect(monitor, foreground) {
-        rate = null
+        rateObservation = null
         history = emptyList()
         if (foreground) monitor.observeMobileRate().collect { current ->
-            rate = current
-            history = if (current == null) emptyList() else (history + current).takeLast(30)
+            val now = SystemClock.elapsedRealtime()
+            val preceding = rateObservation
+            history = if (!MobileRateFreshness.isFresh(current, now)) emptyList() else {
+                val recent = if (MobileRateFreshness.isFresh(preceding, now)) history else emptyList()
+                (recent + requireNotNull(current).rate).takeLast(30)
+            }
+            rateObservation = current
         }
     }
     LaunchedEffect(monitor, foreground, refresh, period) {
@@ -820,7 +849,7 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
                         StatusPill(if (loadMeasuring) "Идёт замер" else if (rate != null) "Данные есть" else "Нет данных",
                             if (loadMeasuring) PillTone.WARNING else if (rate != null) PillTone.GOOD else PillTone.NEUTRAL)
                     }
-                    Text(if (rate != null) "↓ ${formatRate(rate!!.rxBytesPerSecond)}  ·  ↑ ${formatRate(rate!!.txBytesPerSecond)}" else "Нет данных", style = MaterialTheme.typography.headlineSmall, color = if (rate != null) AccentCyan else MaterialTheme.colorScheme.onSurfaceVariant)
+                    MobileRateValue(rate, stale = foreground && rateObservation != null && rate == null)
                     Text(if (details) "Среднее между двумя снимками, обычно за 2 секунды. Все мобильные интерфейсы, не отдельные приложения; раздача может учитываться по-разному." else "Среднее за последний интервал: все мобильные интерфейсы, не отдельные приложения.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     networkVerdict?.let { verdict ->
                         Text(verdict.headline, style = MaterialTheme.typography.bodySmall,
@@ -871,7 +900,7 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
                         Text("Прошлый: ${previous.durationMs / 1000} с · ↓ ${formatBytes(previous.received)} · ↑ ${formatBytes(previous.sent)}; в среднем ↓ ${formatRate(previous.rxPerSecond)} · ↑ ${formatRate(previous.txPerSecond)}\nНаибольшая средняя за интервал: ↓ ${formatRate(previous.peakReceived.bytesPerSecond)} (${"%.1f".format(previous.peakReceived.durationMs / 1000.0)} с) · ↑ ${formatRate(previous.peakSent.bytesPerSecond)} (${"%.1f".format(previous.peakSent.durationMs / 1000.0)} с)", style = MaterialTheme.typography.bodySmall)
                         Text("Замеры могли проходить в разное время и в разных сетях.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    if (details && history.size >= 2) {
+                    if (details && rate != null && history.size >= 2) {
                         TrafficGraph(history)
                         Text("Приём — голубой · отдача — фиолетовый; последние до 30 снимков", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }

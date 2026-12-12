@@ -85,4 +85,11 @@ class TrafficRankingInstrumentedTest {
         assertEquals(3, attempts)
         assertEquals(2, missing)
     }
+    @Test fun oldMobileRateIsNotPresentedAsFresh() {
+        val idle = MobileRateObservation(MobileRate(0.0, 0.0), 10_000)
+        assertTrue(MobileRateFreshness.isFresh(idle, 16_000))
+        assertTrue(!MobileRateFreshness.isFresh(idle, 16_001))
+        assertTrue(!MobileRateFreshness.isFresh(null, 10_000))
+        assertNull(MobileCounterRead.read { throw SecurityException("simulated") })
+    }
 }

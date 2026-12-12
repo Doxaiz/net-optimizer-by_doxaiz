@@ -65,7 +65,7 @@ class TrafficMonitor(private val context: Context) {
     }
 
     /** Mobile interface counters, not per-app rates and never Wi-Fi counters. */
-    fun observeMobileRate(): Flow<MobileRate?> = flow {
+    fun observeMobileRate(): Flow<MobileRateObservation?> = flow {
         val continuity = MobileRateContinuity()
         val callback = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) { continuity.networkChanged() }
@@ -91,16 +91,20 @@ class TrafficMonitor(private val context: Context) {
         try {
             while (true) {
                 val token = continuity.token()
-                val network = CellularNetwork.active(context)
-                val current = if (network != null) {
-                    val rx = TrafficStats.getMobileRxBytes()
-                    val tx = TrafficStats.getMobileTxBytes()
-                    val now = SystemClock.elapsedRealtime()
-                    if (rx >= 0 && tx >= 0 && CellularNetwork.active(context) == network)
-                        MobileCounters(network.networkHandle, now, rx, tx) else null
-                } else null
+                val current = MobileCounterRead.read {
+                    val network = CellularNetwork.active(context)
+                    if (network != null) {
+                        val rx = TrafficStats.getMobileRxBytes()
+                        val tx = TrafficStats.getMobileTxBytes()
+                        val now = SystemClock.elapsedRealtime()
+                        if (rx >= 0 && tx >= 0 && CellularNetwork.active(context) == network)
+                            MobileCounters(network.networkHandle, now, rx, tx) else null
+                    } else null
+                }
                 val rate = continuity.record(current, token)
-                emit(if (continuity.current(token)) rate else null)
+                val observation = if (continuity.current(token) && current != null && rate != null)
+                    MobileRateObservation(rate, current.elapsedMs) else null
+                emit(observation)
                 delay(2_000)
             }
         } finally {

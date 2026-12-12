@@ -11,6 +11,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.doxaiz.netoptimizer.core.traffic.MobileRate
+import com.doxaiz.netoptimizer.core.traffic.MobileRateObservation
+import com.doxaiz.netoptimizer.core.traffic.MobileRateFreshness
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -48,5 +51,18 @@ class TrafficHistorySearchTest {
         compose.onNodeWithText("Очистить поиск").assertIsDisplayed().performClick()
         compose.runOnIdle { assertEquals("", query.value) }
         compose.onNodeWithText("Очистить поиск").assertDoesNotExist()
+    }
+    @Test fun staleMobileRateDoesNotLookLikeZeroTraffic() {
+        val now = mutableStateOf(10_000L)
+        val observation = MobileRateObservation(MobileRate(0.0, 0.0), 10_000)
+        compose.setContent {
+            val fresh = MobileRateFreshness.isFresh(observation, now.value)
+            Column { MobileRateValue(if (fresh) observation.rate else null, stale = !fresh) }
+        }
+        compose.onNodeWithText("↓ 0 Б/с  ·  ↑ 0 Б/с").assertIsDisplayed()
+        compose.runOnIdle { now.value = 16_001L }
+        compose.onNodeWithText("↓ 0 Б/с  ·  ↑ 0 Б/с").assertDoesNotExist()
+        compose.onNodeWithText("Нет данных").assertIsDisplayed()
+        compose.onNodeWithText("Последний опрос устарел. Ждём обновления.").assertIsDisplayed()
     }
 }

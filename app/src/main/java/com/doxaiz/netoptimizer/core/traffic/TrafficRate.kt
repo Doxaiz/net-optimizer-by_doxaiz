@@ -47,3 +47,15 @@ internal class TrafficTotals {
 }
 
 internal fun saturatedAdd(a: Long, b: Long): Long = if (a > Long.MAX_VALUE - b) Long.MAX_VALUE else a + b
+
+/** A rate is an interval ending at this monotonic counter-read timestamp. */
+data class MobileRateObservation(val rate: MobileRate, val observedAtElapsedMs: Long)
+
+object MobileRateFreshness {
+    const val MAX_AGE_MS = 6_000L
+
+    fun isFresh(observation: MobileRateObservation?, nowElapsedMs: Long): Boolean {
+        val observed = observation?.observedAtElapsedMs ?: return false
+        return observed >= 0 && nowElapsedMs >= observed && nowElapsedMs - observed <= MAX_AGE_MS
+    }
+}

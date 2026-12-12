@@ -1,6 +1,7 @@
 package com.doxaiz.netoptimizer.core.traffic
 
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.CancellationException
 import java.util.concurrent.TimeUnit
 
 fun main() {
@@ -26,10 +27,21 @@ fun main() {
         check(tracker.record(sample(7_000, 400), fresh) == null)
         check(tracker.record(sample(9_000, 500), fresh) == MobileRate(50.0, 50.0))
         check(tracker.record(sample(11_000, 500), fresh) == MobileRate(0.0, 0.0))
-        check(tracker.record(null, fresh) == null)
-        check(tracker.record(sample(13_000, 600), fresh) == null)
+        check(tracker.record(MobileCounterRead.read { throw SecurityException("simulated vendor failure") }, fresh) == null)
+        check(tracker.record(MobileCounterRead.read { sample(13_000, 600) }, fresh) == null)
+        check(tracker.record(MobileCounterRead.read { sample(15_000, 700) }, fresh) == MobileRate(50.0, 50.0))
+        try {
+            MobileCounterRead.read { throw CancellationException("cancelled") }
+            error("Cancellation was swallowed")
+        } catch (_: CancellationException) { }
         callback.join(5_000)
         check(!callback.isAlive)
     }
-    println("100 network interruptions during counter reads: stale baselines dropped; zero/missing remain distinct")
+    val idle = MobileRateObservation(MobileRate(0.0, 0.0), 10_000)
+    check(MobileRateFreshness.isFresh(idle, 16_000))
+    check(!MobileRateFreshness.isFresh(idle, 16_001))
+    check(!MobileRateFreshness.isFresh(idle, 9_999))
+    check(!MobileRateFreshness.isFresh(idle.copy(observedAtElapsedMs = Long.MIN_VALUE), Long.MAX_VALUE))
+    check(!MobileRateFreshness.isFresh(null, 10_000))
+    println("100 network interruptions: stale baselines dropped; failed reads recover; observations expire safely")
 }

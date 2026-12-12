@@ -5,6 +5,6 @@ cd "$(dirname "$0")/.."
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 src=app/src/main/java/com/doxaiz/netoptimizer/core/traffic
-kotlinc "$src/TrafficRate.kt" "$src/MobileRateContinuity.kt" scripts/MobileRateContinuitySmoke.kt \
+kotlinc "$src/TrafficRate.kt" "$src/MobileRateContinuity.kt" "$src/MobileCounterRead.kt" scripts/MobileRateContinuitySmoke.kt \
     -include-runtime -d "$tmp/mobile-rate.jar"
 java -jar "$tmp/mobile-rate.jar"
