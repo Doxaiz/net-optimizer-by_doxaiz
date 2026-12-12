@@ -110,12 +110,9 @@ fun ToolsScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foregroun
 
     var section by rememberSaveable { mutableStateOf(ToolsSection.SIGNAL) }
     var expanded by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(speedRequested) {
-        if (speedRequested) {
-            section = ToolsSection.TESTS
-            onSpeedRequestConsumed()
-        }
-    }
+    val listState = rememberLazyListState()
+    SpeedShortcutEffect(speedRequested, section, listState, selectTests = { section = ToolsSection.TESTS },
+        consumed = onSpeedRequestConsumed)
     val details = expert || expanded
     LaunchedEffect(details) {
         if (!details && section != ToolsSection.SIGNAL && section != ToolsSection.TESTS) section = ToolsSection.SIGNAL
@@ -250,7 +247,6 @@ fun ToolsScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foregroun
             }
         }
     }
-    val listState = rememberLazyListState()
     LaunchedEffect(section) {
         if (section != ToolsSection.TESTS) {
             speedJob?.cancel()
@@ -259,7 +255,6 @@ fun ToolsScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foregroun
         }
         if (section != ToolsSection.DNS) benchJob?.cancel()
         if (section != ToolsSection.SIGNAL) keepAliveEngine.stop()
-        listState.scrollToItem(0)
     }
 
     if (showTestingGuide) {

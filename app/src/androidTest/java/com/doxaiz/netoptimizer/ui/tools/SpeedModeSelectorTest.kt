@@ -1,5 +1,15 @@
 package com.doxaiz.netoptimizer.ui.tools
 
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.Text
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
@@ -22,6 +32,32 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class SpeedModeSelectorTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test fun shortcutReturnsToStartEvenWhenTestsWereAlreadySelected() {
+        val requested = mutableStateOf(false)
+        var selections = 0
+        var consumed = 0
+        lateinit var list: androidx.compose.foundation.lazy.LazyListState
+        compose.setContent {
+            list = rememberLazyListState()
+            SpeedShortcutEffect(requested.value, "tests", list,
+                selectTests = { selections++ },
+                consumed = { consumed++; requested.value = false })
+            LazyColumn(Modifier.height(150.dp).testTag("shortcut-list"), state = list) {
+                items((0..29).toList()) { Text("Строка $it", modifier = Modifier.height(48.dp)) }
+            }
+        }
+        compose.onNodeWithTag("shortcut-list").performScrollToIndex(20)
+        compose.runOnIdle {
+            assertEquals(20, list.firstVisibleItemIndex)
+            requested.value = true
+        }
+        compose.runOnIdle {
+            assertEquals(0, list.firstVisibleItemIndex)
+            assertEquals(1, selections)
+            assertEquals(1, consumed)
+        }
+    }
 
     @Test fun selectingModeOnlyChangesSelection() {
         val selected = mutableStateOf(SpeedTestMode.ECONOMY)
