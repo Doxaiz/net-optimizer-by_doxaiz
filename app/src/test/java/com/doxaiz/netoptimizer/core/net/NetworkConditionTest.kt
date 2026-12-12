@@ -49,7 +49,7 @@ class NetworkConditionTest {
     @Test fun captivePortalIsUnusableEvenWhenValidatedFlagArrivesLate() {
         val verdict = NetworkConditionPolicy.verdict(good.copy(captivePortal = true, validated = true))
         assertEquals(NetworkConditionLevel.UNUSABLE, verdict.level)
-        assertTrue(verdict.details.any { it.contains("captive portal") })
+        assertTrue(verdict.details.any { it.contains("страницу входа") })
     }
 
     @Test fun missingBandwidthIsUnknownNotZero() {
@@ -62,20 +62,20 @@ class NetworkConditionTest {
         val oneWay = NetworkConditionPolicy.verdict(good.copy(downstreamKbps = 0, upstreamKbps = 3_000))
         val oneWayText = oneWay.details.single { it.contains("Оценка полосы") }
         assertTrue(oneWayText.contains("↑ 3000 кбит/с"))
-        assertTrue(oneWayText.contains("не равно нулю"))
+        assertTrue(oneWayText.contains("данных нет"))
     }
 
     @Test fun cableBandwidthIsDescribedAsAnEstimate() {
         val text = NetworkConditionPolicy.verdict(good).details.single { it.contains("Оценка полосы") }
         assertTrue(text.contains("12000"))
-        assertTrue(text.contains("оценка системы"))
+        assertTrue(text.contains("не измеренная скорость"))
         assertTrue(NetworkConditionPolicy.verdict(good).details.none { it.contains("скорость канала измерена") })
     }
 
     @Test fun congestionWordingDoesNotBlameAppsOrProveCausality() {
         val verdict = NetworkConditionPolicy.verdict(good.copy(notCongested = false))
-        val text = verdict.details.single { it.contains("NOT_CONGESTED отсутствует") }
-        assertTrue(text.contains("не проверяет загрузку канала"))
+        val text = verdict.details.single { it.contains("возможную перегрузку") }
+        assertTrue(text.contains("не измерялись"))
         assertFalse(text.lowercase().contains("виноват"))
     }
 }

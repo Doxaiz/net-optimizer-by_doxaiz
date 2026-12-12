@@ -44,14 +44,14 @@ class NetworkConditionsCardTest {
         compose.setContent { NetworkConditionsCardForTest(usable.copy(notCongested = false), onRefresh = {}) }
         compose.onNodeWithText("Осторожно").assertIsDisplayed()
         compose.onNodeWithText("Есть особенности сети. Проверьте детали.").assertIsDisplayed()
-        compose.onNodeWithText("Непригодна").assertDoesNotExist()
+        compose.onNodeWithText("Проверить").assertDoesNotExist()
     }
 
     @Test fun captivePortalIsRenderedAsUnusableWithReason() {
         compose.setContent { NetworkConditionsCardForTest(usable.copy(validated = false, captivePortal = true), onRefresh = {}) }
-        compose.onNodeWithText("Сеть сейчас непригодна для достоверного замера.").assertIsDisplayed()
-        compose.onNodeWithText("• Система обнаружила captive portal: до входа в сеть часть запросов может не работать.").assertIsDisplayed()
-        compose.onNodeWithText("• Android не подтвердил доступ в интернет (нет VALIDATED): возможен вход на странице провайдера или сбой проверки.").assertIsDisplayed()
+        compose.onNodeWithText("Проверьте подключение перед замером.").assertIsDisplayed()
+        compose.onNodeWithText("• Android обнаружил страницу входа в сеть. До входа часть запросов может не работать.").assertIsDisplayed()
+        compose.onNodeWithText("• Android не подтвердил доступ в интернет. Возможны сбой проверки или вход в сеть.").assertIsDisplayed()
     }
 
     @Test fun conditionsAreRereadWhenScreenReturns() {
@@ -81,7 +81,7 @@ class NetworkConditionsCardTest {
 
     @Test fun missingBandwidthIsShownAsUnknown() {
         compose.setContent { NetworkConditionsCardForTest(usable.copy(downstreamKbps = 0, upstreamKbps = 0), onRefresh = {}) }
-        compose.onNodeWithText("• Оценка полосы от Android недоступна: это не означает нулевую скорость.").assertIsDisplayed()
+        compose.onNodeWithText("• Оценка полосы Android недоступна. Это не нулевая скорость.").assertIsDisplayed()
     }
 
     @Test fun failedTransferDoesNotShowLoadedLatency() {

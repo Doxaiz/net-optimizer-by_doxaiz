@@ -843,7 +843,7 @@ private fun NetworkConditionsCard(conditions: NetworkConditions?, onRefresh: () 
                     when (verdict?.level) {
                         NetworkConditionLevel.GOOD -> "Без отметок"
                         NetworkConditionLevel.CAUTION -> "Осторожно"
-                        NetworkConditionLevel.UNUSABLE -> "Непригодна"
+                        NetworkConditionLevel.UNUSABLE -> "Проверить"
                         null -> "Нет данных"
                     },
                     when (verdict?.level) {

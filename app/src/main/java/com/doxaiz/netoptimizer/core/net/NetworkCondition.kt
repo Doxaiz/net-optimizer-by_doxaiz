@@ -59,22 +59,22 @@ internal object NetworkConditionPolicy {
     fun verdict(c: NetworkConditions): NetworkConditionVerdict {
         val details = mutableListOf<String>()
         if (!c.validated) {
-            details += "Android не подтвердил доступ в интернет (нет VALIDATED): возможен вход на странице провайдера или сбой проверки."
+            details += "Android не подтвердил доступ в интернет. Возможны сбой проверки или вход в сеть."
         }
         if (c.captivePortal) {
-            details += "Система обнаружила captive portal: до входа в сеть часть запросов может не работать."
+            details += "Android обнаружил страницу входа в сеть. До входа часть запросов может не работать."
         }
         if (!c.notSuspended) {
-            details += "Сеть временно приостановлена (SUSPENDED): сейчас передача данных может не идти."
+            details += "Android сообщает, что сеть временно приостановлена. Данные могут не передаваться."
         }
         if (!c.notCongested) {
-            details += "Android помечает сеть как перегруженную (NOT_CONGESTED отсутствует). Приложение не проверяет загрузку канала и не доказывает причину."
+            details += "Android отмечает возможную перегрузку. Загрузка канала и причина не измерялись."
         }
         if (!c.notRoaming) {
-            details += "Роуминг: тариф и качество могут отличаться, сравнение с домашней сетью некорректно."
+            details += "Роуминг: тариф и условия могут отличаться."
         }
         if (c.temporarilyUnmetered && c.metered) {
-            details += "Сеть временно безлимитная: статус может измениться в любой момент, фоновая передача должна останавливаться."
+            details += "Android сообщает о временном безлимите. Статус может измениться."
         }
         details += bandwidthText(c)
 
@@ -84,7 +84,7 @@ internal object NetworkConditionPolicy {
             else -> NetworkConditionLevel.GOOD
         }
         val headline = when (level) {
-            NetworkConditionLevel.UNUSABLE -> "Сеть сейчас непригодна для достоверного замера."
+            NetworkConditionLevel.UNUSABLE -> "Проверьте подключение перед замером."
             NetworkConditionLevel.CAUTION -> "Есть особенности сети. Проверьте детали."
             NetworkConditionLevel.GOOD -> "Android не сообщает об ограничениях сети."
         }
@@ -97,12 +97,12 @@ internal object NetworkConditionPolicy {
         val up = c.upstreamKbps.takeIf { it > UNSPECIFIED_BANDWIDTH }
         return when {
             down != null && up != null ->
-                "Оценка полосы от Android: ↓ ${down} кбит/с · ↑ ${up} кбит/с. Это оценка системы, а не измеренная скорость; она может отсутствовать или быть завышенной."
+                "Оценка полосы Android: ↓ ${down} кбит/с · ↑ ${up} кбит/с. Это не измеренная скорость."
             down != null || up != null -> {
                 val only = if (down != null) "↓ ${down} кбит/с" else "↑ ${up} кбит/с"
-                "Оценка полосы от Android известна только для одного направления: $only. Второе направление не равно нулю, а неизвестно."
+                "Оценка полосы Android: $only. Для второго направления данных нет."
             }
-            else -> "Оценка полосы от Android недоступна: это не означает нулевую скорость."
+            else -> "Оценка полосы Android недоступна. Это не нулевая скорость."
         }
     }
 }

@@ -12,7 +12,7 @@ h = runpy.run_path("scripts/audit-release-emulator.py")
 adb, install, start, tap, nodes = (h[k] for k in ("adb", "install", "start", "tap", "nodes"))
 
 GOOD = "Android не сообщает об ограничениях сети."
-UNUSABLE = "Сеть сейчас непригодна для достоверного замера."
+UNUSABLE = "Проверьте подключение перед замером."
 REFRESH = "Обновить условия сети"
 NO_NETWORK = "Условия мобильной сети недоступны: активная сеть может отсутствовать или Android не предоставил её данные."
 
@@ -28,6 +28,12 @@ def report_exception(kind, value, tb):
 
 
 sys.excepthook = report_exception
+
+
+def is_network_reason(text):
+    # Compose prefixes details with a bullet; some accessibility trees merge it into the text.
+    text = text.removeprefix("• ")
+    return text.startswith("Android обнаружил страницу входа") or text.startswith("Android не подтвердил доступ")
 
 
 def viewport():
@@ -167,7 +173,7 @@ try:
                   + "captive_portal_mode=" + adb("shell", "settings", "get", "global", "captive_portal_mode", check=False).strip()
                   + "; VALIDATED present=" + str("VALIDATED" in networks), flush=True)
         else:
-            if find_text(lambda t: t.startswith("Система обнаружила captive portal") or t.startswith("Android не подтвердил доступ")) is None:
+            if find_text(is_network_reason) is None:
                 raise RuntimeError("Unreliable network reason not shown: " + repr(texts()))
             print("::notice::The UI reports an unusable cellular network after the failed validation probe", flush=True)
 finally:
