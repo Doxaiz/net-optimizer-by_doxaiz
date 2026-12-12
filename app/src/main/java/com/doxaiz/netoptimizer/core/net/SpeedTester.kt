@@ -124,33 +124,41 @@ class SpeedTester(private val context: Context) {
             val buffer = ByteArray(16 * 1024)
             if (direction == SpeedDirection.UPLOAD) SecureRandom().nextBytes(buffer)
             val start = System.nanoTime()
-            var lastSafetyCheck = start
-            fun checkDeadline() {
-                if (cancelled.get()) throw CancellationException()
-                val now = System.nanoTime()
-                if (now - lastSafetyCheck >= 250_000_000L) {
-                    check()
-                    lastSafetyCheck = now
+            // The cooperative checks cannot run while HttpURLConnection is blocked in I/O.
+            // Disconnect on a separate daemon thread at the deadline; some vendor
+            // implementations may not unblock immediately, so this remains best effort.
+            TransferWatchdog(MAX_TRANSFER_MILLIS) { conn.disconnect() }.use { watchdog ->
+                var lastSafetyCheck = start
+                fun checkDeadline() {
+                    if (cancelled.get()) throw CancellationException()
+                    val now = System.nanoTime()
+                    if (now - lastSafetyCheck >= 250_000_000L) {
+                        check()
+                        lastSafetyCheck = now
+                    }
+                    if (now - start > MAX_TRANSFER_NANOS) throw java.io.IOException("Transfer deadline")
                 }
-                if (now - start > MAX_TRANSFER_NANOS) throw java.io.IOException("Transfer deadline")
-            }
-            if (direction == SpeedDirection.DOWNLOAD) {
-                val status = conn.responseCode
-                val declared = conn.contentLengthLong
-                if (!DownloadProgress.acceptsHeaders(status, conn.contentEncoding, declared, count)) return null
-                val complete = conn.inputStream.use { input ->
-                    DownloadProgress.read(input, buffer, count, declared, ::checkDeadline) { probe?.onBytes(it) }
-                }
-                if (!complete) return null
-            } else {
-                conn.outputStream.use { output ->
-                    UploadProgress.write(output, buffer, count, ::checkDeadline) { probe?.onBytes(it) }
+                if (direction == SpeedDirection.DOWNLOAD) {
+                    val status = conn.responseCode
+                    val declared = conn.contentLengthLong
+                    if (!DownloadProgress.acceptsHeaders(status, conn.contentEncoding, declared, count)) return null
+                    val complete = conn.inputStream.use { input ->
+                        DownloadProgress.read(input, buffer, count, declared, ::checkDeadline) { probe?.onBytes(it) }
+                    }
+                    if (!complete) return null
+                } else {
+                    conn.outputStream.use { output ->
+                        UploadProgress.write(output, buffer, count, ::checkDeadline) { probe?.onBytes(it) }
+                    }
+                    checkDeadline()
+                    if (conn.responseCode !in 200..299) return null
                 }
                 checkDeadline()
-                if (conn.responseCode !in 200..299) return null
+                // Decide atomically against the watchdog before publishing a result.
+                watchdog.close()
+                if (watchdog.expired) throw java.io.IOException("Transfer deadline")
+                return SpeedTestPlan.mbps(count.toLong(), System.nanoTime() - start)
             }
-            checkDeadline()
-            return SpeedTestPlan.mbps(count.toLong(), System.nanoTime() - start)
         } finally {
             try {
                 probe?.let {
@@ -186,6 +194,7 @@ class SpeedTester(private val context: Context) {
     }
 
     companion object {
-        private const val MAX_TRANSFER_NANOS = 45_000_000_000L
+        private const val MAX_TRANSFER_MILLIS = 45_000L
+        private const val MAX_TRANSFER_NANOS = MAX_TRANSFER_MILLIS * 1_000_000L
     }
 }

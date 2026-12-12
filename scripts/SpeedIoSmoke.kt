@@ -6,6 +6,8 @@ import java.net.HttpURLConnection
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.URL
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -13,6 +15,7 @@ import java.util.concurrent.atomic.AtomicInteger
 fun main() {
     val executor = Executors.newFixedThreadPool(2)
     val receivedUpload = AtomicInteger()
+    val releaseStalledBody = CountDownLatch(1)
     val server = HttpServer.create(InetSocketAddress(InetAddress.getByName("127.0.0.1"), 0), 0)
     fun send(exchange: HttpExchange, count: Int, fixed: Boolean = false) {
         exchange.sendResponseHeaders(200, if (fixed) count.toLong() else 0)
@@ -45,6 +48,17 @@ fun main() {
         try {
             exchange.responseHeaders.add("Content-Encoding", "gzip")
             exchange.sendResponseHeaders(200, -1)
+        } finally { exchange.close() }
+    }
+    server.createContext("/stall") { exchange ->
+        try {
+            exchange.sendResponseHeaders(200, 0)
+            exchange.responseBody.write(0x42)
+            exchange.responseBody.flush()
+            releaseStalledBody.await(5, TimeUnit.SECONDS)
+            exchange.responseBody.write(0x43)
+        } catch (_: java.io.IOException) {
+            // A watchdog disconnect can close the connection while the server is writing.
         } finally { exchange.close() }
     }
     server.createContext("/upload") { exchange ->
@@ -177,6 +191,36 @@ fun main() {
         check(bytesWritten in 1 until SpeedTestMode.ECONOMY.uploadBytes)
         check(uploadStopped.status == SpeedStatus.NETWORK_CHANGED && uploadStopped.downloadMbps == null && uploadStopped.uploadMbps == null)
         println("network: stopped during upload after $bytesWritten bytes; earlier download discarded")
+        // The worker is blocked waiting for the rest of a real HTTP body. Verify that
+        // the watchdog attempts disconnect independently; do not assume this JVM's
+        // disconnect can interrupt an already blocked read on every platform.
+        val stalled = connection("/stall")
+        val abortStarted = CountDownLatch(1)
+        val readerDone = CountDownLatch(1)
+        val input = stalled.inputStream
+        check(input.read() == 0x42)
+        val watchdog = TransferWatchdog(100) {
+            abortStarted.countDown()
+            stalled.disconnect()
+        }
+        val reader = Thread {
+            try { input.read() } catch (_: java.io.IOException) { }
+            finally { readerDone.countDown() }
+        }.apply { isDaemon = true; start() }
+        try {
+            check(abortStarted.await(5, TimeUnit.SECONDS)) { "watchdog did not attempt disconnect" }
+            check(watchdog.expired)
+        } finally {
+            releaseStalledBody.countDown()
+            watchdog.close()
+        }
+        check(readerDone.await(5, TimeUnit.SECONDS)) { "local reader did not finish after server resumed" }
+        reader.join()
+        val lateAbort = CountDownLatch(1)
+        val completedWatchdog = TransferWatchdog(100) { lateAbort.countDown() }
+        completedWatchdog.close()
+        check(!lateAbort.await(300, TimeUnit.MILLISECONDS) && !completedWatchdog.expired)
+        println("Stalled HTTP body: deadline watchdog attempted disconnect; completed transfer was disarmed")
         println("Fixed and chunked bodies verified; truncated/oversized responses, redirects, encoding and interrupted runs rejected")
     } finally {
         server.stop(0)
