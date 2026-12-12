@@ -12,7 +12,6 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import com.doxaiz.netoptimizer.core.net.CellularNetwork
 import java.util.concurrent.atomic.AtomicBoolean
-import java.net.DatagramSocket
 import java.net.InetSocketAddress
 
 /** Бесплатные DNS-серверы для бенчмарка */
@@ -83,16 +82,9 @@ class DnsBenchmark(private val context: android.content.Context) {
         }
     }
 
-    private fun measureOnce(network: android.net.Network, ip: String): Int {
-        val socket = try { DatagramSocket() } catch (_: Exception) { return -1 }
-        return try {
+    private suspend fun measureOnce(network: android.net.Network, ip: String): Int =
+        CancellableDnsAttempt.measure(InetSocketAddress(ip, 53)) { socket ->
             network.bindSocket(socket)
-            DnsUdpProbe.measure(socket, InetSocketAddress(ip, 53))
-        } catch (_: Exception) {
-            -1
-        } finally {
-            socket.close()
         }
-    }
 
 }
