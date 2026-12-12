@@ -66,19 +66,39 @@ class TrafficMonitor(private val context: Context) {
 
     /** Mobile interface counters, not per-app rates and never Wi-Fi counters. */
     fun observeMobileRate(): Flow<MobileRate?> = flow {
-        var previous: MobileCounters? = null
-        while (true) {
-            val network = CellularNetwork.active(context)
-            val current = if (network != null) {
-                val rx = TrafficStats.getMobileRxBytes()
-                val tx = TrafficStats.getMobileTxBytes()
-                val now = SystemClock.elapsedRealtime()
-                if (rx >= 0 && tx >= 0 && CellularNetwork.active(context) == network)
-                    MobileCounters(network.networkHandle, now, rx, tx) else null
-            } else null
-            emit(current?.let { TrafficRate.between(previous, it) })
-            previous = current
-            delay(2_000)
+        val manager = try { context.getSystemService(ConnectivityManager::class.java) } catch (_: Exception) { null }
+        if (manager == null) { emit(null); return@flow }
+        val continuity = MobileRateContinuity()
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) { continuity.networkChanged() }
+            override fun onLost(network: Network) { continuity.networkChanged() }
+            override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
+                if (!CellularNetwork.isDirectCellular(caps)) continuity.networkChanged()
+            }
+        }
+        try {
+            manager.registerDefaultNetworkCallback(callback)
+        } catch (_: Exception) {
+            emit(null)
+            return@flow
+        }
+        try {
+            while (true) {
+                val token = continuity.token()
+                val network = CellularNetwork.active(context)
+                val current = if (network != null) {
+                    val rx = TrafficStats.getMobileRxBytes()
+                    val tx = TrafficStats.getMobileTxBytes()
+                    val now = SystemClock.elapsedRealtime()
+                    if (rx >= 0 && tx >= 0 && CellularNetwork.active(context) == network)
+                        MobileCounters(network.networkHandle, now, rx, tx) else null
+                } else null
+                val rate = continuity.record(current, token)
+                emit(if (continuity.current(token)) rate else null)
+                delay(2_000)
+            }
+        } finally {
+            try { manager.unregisterNetworkCallback(callback) } catch (_: Exception) { }
         }
     }.flowOn(Dispatchers.IO)
 

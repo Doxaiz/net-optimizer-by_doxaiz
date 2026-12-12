@@ -816,12 +816,12 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
         item {
             DoxaizCard(accent = if (rate != null) AccentCyan else null) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("ТЕКУЩАЯ ПЕРЕДАЧА ДАННЫХ", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("ПЕРЕДАЧА ДАННЫХ", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         StatusPill(if (loadMeasuring) "Идёт замер" else if (rate != null) "Данные есть" else "Нет данных",
                             if (loadMeasuring) PillTone.WARNING else if (rate != null) PillTone.GOOD else PillTone.NEUTRAL)
                     }
                     Text(if (rate != null) "↓ ${formatRate(rate!!.rxBytesPerSecond)}  ·  ↑ ${formatRate(rate!!.txBytesPerSecond)}" else "Нет данных", style = MaterialTheme.typography.headlineSmall, color = if (rate != null) AccentCyan else MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(if (details) "Общие счётчики мобильных интерфейсов Android, не скорость отдельных приложений. Первое значение появляется после двух снимков; раздача может учитываться по-разному." else "Общий мобильный трафик телефона, не отдельных приложений.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(if (details) "Среднее между двумя снимками, обычно за 2 секунды. Все мобильные интерфейсы, не отдельные приложения; раздача может учитываться по-разному." else "Среднее за последний интервал: все мобильные интерфейсы, не отдельные приложения.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     networkVerdict?.let { verdict ->
                         Text(verdict.headline, style = MaterialTheme.typography.bodySmall,
                             color = if (verdict.level == NetworkConditionLevel.GOOD) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error)

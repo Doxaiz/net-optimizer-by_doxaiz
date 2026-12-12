@@ -58,4 +58,16 @@ class TrafficRankingInstrumentedTest {
         assertTrue(downloaded[1].systemProtected)
         assertEquals(listOf("org.example.two", "org.example.three"), downloaded[1].packageNames)
     }
+    @Test fun networkInterruptionDropsTheLiveRateBaseline() {
+        val tracker = MobileRateContinuity()
+        val old = tracker.token()
+        assertNull(tracker.record(MobileCounters(1, 1_000, 100, 200), old))
+        assertEquals(MobileRate(50.0, 50.0), tracker.record(MobileCounters(1, 3_000, 200, 300), old))
+        tracker.networkChanged()
+        tracker.networkChanged()
+        assertNull(tracker.record(MobileCounters(1, 5_000, 300, 400), old))
+        val current = tracker.token()
+        assertNull(tracker.record(MobileCounters(1, 7_000, 400, 500), current))
+        assertEquals(MobileRate(50.0, 50.0), tracker.record(MobileCounters(1, 9_000, 500, 600), current))
+    }
 }
