@@ -74,30 +74,33 @@ class SignalMonitor(private val context: Context) {
 
     private var pollingJob: Job? = null
     private val refreshGate = CellRefreshGate<List<CellInfo>>()
+    private val pollGate = SignalPollGate()
 
-    fun start(scope: CoroutineScope) {
+    @Synchronized fun start(scope: CoroutineScope) {
         if (pollingJob?.isActive == true) return
         refreshGate.start()
+        val token = pollGate.start()
         pollingJob = scope.launch(Dispatchers.IO) {
             var lastRefresh: List<CellInfo>? = null
             var refreshReceivedAt = 0L
             while (isActive) {
-                updateTemperature()
+                updateTemperature(token)
                 currentCoroutineContext().ensureActive()
-                updateOperator()
+                updateOperator(token)
                 currentCoroutineContext().ensureActive()
-                requestRefreshIfAllowed()
+                requestRefreshIfAllowed(token)
                 currentCoroutineContext().ensureActive()
                 val now = SystemClock.elapsedRealtime()
-                refreshGate.take()?.let { lastRefresh = it; refreshReceivedAt = now }
+                pollGate.ifCurrent(token) { refreshGate.take() }?.let { lastRefresh = it; refreshReceivedAt = now }
                 if (!hasLocationPermission() || now < refreshReceivedAt || now - refreshReceivedAt > 30_000) lastRefresh = null
-                readCells(lastRefresh)
+                readCells(lastRefresh, token)
                 delay(3000)
             }
         }
     }
 
-    fun stop() {
+    @Synchronized fun stop() {
+        pollGate.stop()
         refreshGate.stop()
         pollingJob?.cancel()
         pollingJob = null
@@ -109,10 +112,10 @@ class SignalMonitor(private val context: Context) {
         ) == PackageManager.PERMISSION_GRANTED
 
     @SuppressLint("MissingPermission") // checked immediately before the request; revocation can still race
-    private fun requestRefreshIfAllowed() {
+    private fun requestRefreshIfAllowed(token: Any) {
         val manager = telephony ?: return
         if (!hasLocationPermission() || (_state.value.battery?.percent ?: -1) < 20) return
-        val id = refreshGate.tryStart(SystemClock.elapsedRealtime()) ?: return
+        val id = pollGate.ifCurrent(token) { refreshGate.tryStart(SystemClock.elapsedRealtime()) } ?: return
         try {
             manager.requestCellInfoUpdate(Executor { it.run() }, CellRefreshCallback(refreshGate, id))
         } catch (_: Exception) {
@@ -121,7 +124,7 @@ class SignalMonitor(private val context: Context) {
     }
 
     /** Battery temperature is reported by Android in tenths of a degree. */
-    private suspend fun updateTemperature() {
+    private suspend fun updateTemperature(token: Any) {
         val snapshot = try {
             val intent = context.registerReceiver(null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))
             BatteryHealth.fromRaw(
@@ -131,56 +134,58 @@ class SignalMonitor(private val context: Context) {
             )
         } catch (_: Exception) { BatterySnapshot(null, null) }
         currentCoroutineContext().ensureActive()
-        _state.value = _state.value.copy(battery = snapshot, batteryObservedAtMs = android.os.SystemClock.elapsedRealtime())
-    }
-
-    private fun updateOperator() {
-        try {
-            val manager = telephony ?: run {
-                _state.value = _state.value.copy(operator = "—", operatorObservedAtElapsedMs = null)
-                return
-            }
-            // A SIM's home operator is not evidence of the currently registered network,
-            // especially in roaming. This is still the default telephony subscription.
-            val operator = OperatorIdentity.label(manager.networkOperatorName, manager.networkOperator)
-            _state.value = _state.value.copy(operator = operator, operatorObservedAtElapsedMs = SystemClock.elapsedRealtime())
-        } catch (_: Exception) {
-            _state.value = _state.value.copy(operator = "—", operatorObservedAtElapsedMs = null)
+        pollGate.ifCurrent(token) {
+            _state.value = _state.value.copy(battery = snapshot, batteryObservedAtMs = SystemClock.elapsedRealtime())
         }
     }
 
-    private fun clearCell(hasPermission: Boolean) {
-        _state.value = _state.value.copy(
+    private fun updateOperator(token: Any) {
+        val operator = try {
+            val manager = telephony
+            // This is the registered operator of the default telephony subscription,
+            // not proof of the operator used by the active data SIM.
+            if (manager == null) null else OperatorIdentity.label(manager.networkOperatorName, manager.networkOperator)
+        } catch (_: Exception) { null }
+        pollGate.ifCurrent(token) {
+            _state.value = _state.value.copy(
+                operator = operator ?: "—",
+                operatorObservedAtElapsedMs = if (operator != null) SystemClock.elapsedRealtime() else null
+            )
+        }
+    }
+
+    private fun clearCell(hasPermission: Boolean, token: Any) {
+        pollGate.ifCurrent(token) { _state.value = _state.value.copy(
             hasPermission = hasPermission, rsrp = 0, rsrq = null, sinr = null,
             band = "—", bandHint = "", bandSource = null, channel = null, frequencyKhz = null,
             pci = null, networkType = "—", is5g = false, isLteA = false, neighbors = emptyList(),
-            observedAtElapsedMs = android.os.SystemClock.elapsedRealtime(), modemAtElapsedMs = null
-        )
+            observedAtElapsedMs = SystemClock.elapsedRealtime(), modemAtElapsedMs = null
+        ) }
     }
 
-    private suspend fun readCells(refreshed: List<CellInfo>?) {
+    private suspend fun readCells(refreshed: List<CellInfo>?, token: Any) {
         if (!hasLocationPermission()) {
-            clearCell(false)
+            clearCell(false, token)
             return
         }
         val cached: List<CellInfo> = try {
             telephony?.allCellInfo ?: emptyList()
         } catch (_: SecurityException) {
-            clearCell(false)
+            clearCell(false, token)
             return
         } catch (_: Exception) {
-            clearCell(true)
+            clearCell(true, token)
             return
         }
         currentCoroutineContext().ensureActive()
         try {
             val cells = chooseCells(cached, refreshed, SystemClock.elapsedRealtime())
             if (cells.none { it.isRegistered && (it.cellIdentity is CellIdentityLte || it.cellIdentity is CellIdentityNr) }) {
-                clearCell(true)
+                clearCell(true, token)
                 return
             }
-            updateFromCells(cells)
-        } catch (_: Exception) { clearCell(true) }
+            updateFromCells(cells, token)
+        } catch (_: Exception) { clearCell(true, token) }
     }
 
     private fun preferredCell(cells: List<CellInfo>): CellInfo? =
@@ -194,8 +199,7 @@ class SignalMonitor(private val context: Context) {
                 refreshedCell != null, refreshedCell?.timestampMillis, now)) refreshed!! else cached
     }
 
-    private fun updateFromCells(cells: List<CellInfo>) {
-        val cur = _state.value
+    private fun updateFromCells(cells: List<CellInfo>, token: Any) {
         val neighborList = cells.filter { !it.isRegistered }.mapNotNull { info ->
             val parts = when (val id = info.cellIdentity) {
                 is CellIdentityLte -> Pair(RadioMeasurements.ltePci(id.pci), RadioChannels.lte(id.earfcn, id.bands).band)
@@ -213,7 +217,7 @@ class SignalMonitor(private val context: Context) {
             val id = nrInfo.cellIdentity as CellIdentityNr
             val s = nrInfo.cellSignalStrength as CellSignalStrengthNr
             val radio = RadioChannels.nr(id.nrarfcn, id.bands)
-            _state.value = cur.copy(
+            pollGate.ifCurrent(token) { _state.value = _state.value.copy(
                 rsrp = s.dbm.takeIf { it in -160..-30 } ?: 0,
                 observedAtElapsedMs = android.os.SystemClock.elapsedRealtime(), modemAtElapsedMs = nrInfo.timestampMillis,
                 rsrq = RadioMeasurements.nrRsrq(s.ssRsrq),
@@ -222,7 +226,7 @@ class SignalMonitor(private val context: Context) {
                 bandHint = if (radio.bandSource != null && !radio.band.contains(" / ")) CarrierProfiles.bandHint(radio.band) else "",
                 pci = RadioMeasurements.nrPci(id.pci),
                 is5g = true, isLteA = false, networkType = "5G", neighbors = neighborList, hasPermission = true
-            )
+            ) }
             return
         }
 
@@ -230,7 +234,7 @@ class SignalMonitor(private val context: Context) {
             val id = lteInfo.cellIdentity as CellIdentityLte
             val s = lteInfo.cellSignalStrength as CellSignalStrengthLte
             val radio = RadioChannels.lte(id.earfcn, id.bands)
-            _state.value = cur.copy(
+            pollGate.ifCurrent(token) { _state.value = _state.value.copy(
                 rsrp = s.rsrp.takeIf { it in -160..-30 } ?: 0,
                 observedAtElapsedMs = android.os.SystemClock.elapsedRealtime(), modemAtElapsedMs = lteInfo.timestampMillis,
                 rsrq = RadioMeasurements.lteRsrq(s.rsrq),
@@ -239,7 +243,7 @@ class SignalMonitor(private val context: Context) {
                 bandHint = if (radio.bandSource != null && !radio.band.contains(" / ")) CarrierProfiles.bandHint(radio.band) else "",
                 pci = RadioMeasurements.ltePci(id.pci),
                 isLteA = false, is5g = false, networkType = "4G", neighbors = neighborList, hasPermission = true
-            )
+            ) }
         }
     }
 }
