@@ -66,8 +66,6 @@ class TrafficMonitor(private val context: Context) {
 
     /** Mobile interface counters, not per-app rates and never Wi-Fi counters. */
     fun observeMobileRate(): Flow<MobileRate?> = flow {
-        val manager = try { context.getSystemService(ConnectivityManager::class.java) } catch (_: Exception) { null }
-        if (manager == null) { emit(null); return@flow }
         val continuity = MobileRateContinuity()
         val callback = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) { continuity.networkChanged() }
@@ -76,12 +74,20 @@ class TrafficMonitor(private val context: Context) {
                 if (!CellularNetwork.isDirectCellular(caps)) continuity.networkChanged()
             }
         }
-        try {
-            manager.registerDefaultNetworkCallback(callback)
-        } catch (_: Exception) {
-            emit(null)
-            return@flow
-        }
+        val manager = MobileRateRegistration.await(
+            register = {
+                try {
+                    val candidate = context.getSystemService(ConnectivityManager::class.java)
+                    if (candidate == null) null else {
+                        candidate.registerDefaultNetworkCallback(callback)
+                        candidate
+                    }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (_: Exception) { null }
+            },
+            onUnavailable = { emit(null) }
+        )
         try {
             while (true) {
                 val token = continuity.token()

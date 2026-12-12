@@ -7,6 +7,8 @@ import android.provider.Settings
 import android.view.accessibility.AccessibilityManager
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
@@ -69,5 +71,18 @@ class TrafficRankingInstrumentedTest {
         val current = tracker.token()
         assertNull(tracker.record(MobileCounters(1, 7_000, 400, 500), current))
         assertEquals(MobileRate(50.0, 50.0), tracker.record(MobileCounters(1, 9_000, 500, 600), current))
+    }
+    @Test fun mobileRateRegistrationRetriesBeforeUsingData() = runBlocking {
+        var attempts = 0
+        var missing = 0
+        val registered = withTimeout(3_000) {
+            MobileRateRegistration.await(retryMs = 10, register = {
+                attempts++
+                if (attempts < 3) null else "registered"
+            }, onUnavailable = { missing++ })
+        }
+        assertEquals("registered", registered)
+        assertEquals(3, attempts)
+        assertEquals(2, missing)
     }
 }
