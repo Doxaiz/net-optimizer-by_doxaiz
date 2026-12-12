@@ -10,7 +10,6 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
-import java.net.Socket
 
 /** Цель для пинг-теста: игра, сервис или свой IP/домен */
 data class PingTarget(val name: String, val host: String, val port: Int, val hint: String)
@@ -103,17 +102,8 @@ class PingTester(private val context: android.content.Context) {
         }.awaitAll().toMap()
     }
 
-    private fun connectOnce(network: android.net.Network, address: java.net.InetAddress, port: Int): Int {
-        val socket = Socket()
-        return try {
+    private suspend fun connectOnce(network: android.net.Network, address: java.net.InetAddress, port: Int): Int =
+        CancellableTcpAttempt.measure(java.net.InetSocketAddress(address, port)) { socket ->
             network.bindSocket(socket)
-            val start = System.nanoTime()
-            socket.connect(java.net.InetSocketAddress(address, port), 2500)
-            ((System.nanoTime() - start) / 1_000_000).toInt()
-        } catch (_: Exception) {
-            -1
-        } finally {
-            try { socket.close() } catch (_: Exception) {}
         }
-    }
 }

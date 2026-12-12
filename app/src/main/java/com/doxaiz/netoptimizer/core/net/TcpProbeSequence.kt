@@ -8,7 +8,7 @@ internal object TcpProbeSequence {
     suspend fun run(
         attempts: Int,
         beforeAttempt: () -> Boolean,
-        connect: () -> Int,
+        connect: suspend () -> Int,
         betweenAttempts: suspend () -> Unit = {},
         onProgress: suspend (completed: Int, total: Int) -> Unit
     ): List<Int> {

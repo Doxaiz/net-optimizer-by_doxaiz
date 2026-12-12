@@ -47,6 +47,18 @@ class TcpProbeSequenceTest {
         assertEquals(listOf(1, 2), progress)
     }
 
+    @Test fun cancellationInsideConnectDoesNotReportProgressOrStartAnotherAttempt() = runBlocking {
+        var connections = 0
+        var reports = 0
+        try {
+            TcpProbeSequence.run(3, { true }, { connections++; throw CancellationException("connect cancelled") }) { _, _ -> reports++ }
+            fail("Expected cancellation")
+        } catch (_: CancellationException) {
+            assertEquals(1, connections)
+            assertEquals(0, reports)
+        }
+    }
+
     @Test fun cancellationStopsBeforeNextAttempt() = runBlocking {
         var connections = 0
         try {

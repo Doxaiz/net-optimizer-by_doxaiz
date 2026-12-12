@@ -11,7 +11,7 @@ internal object PingMeasurementPlan {
         sameNetwork: () -> Boolean,
         batteryOk: () -> Boolean,
         resolve: () -> Address?,
-        connect: (Address) -> Int,
+        connect: suspend (Address) -> Int,
         betweenAttempts: suspend () -> Unit = {},
         onProgress: suspend (Int, Int) -> Unit = { _, _ -> }
     ): PingResult {
