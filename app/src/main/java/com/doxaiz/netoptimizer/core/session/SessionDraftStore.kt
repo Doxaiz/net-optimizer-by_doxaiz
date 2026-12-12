@@ -1,8 +1,10 @@
 package com.doxaiz.netoptimizer.core.session
 
 import android.content.Context
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
-/** SharedPreferences apply() queues ordered atomic writes; the draft never leaves this app's storage. */
+/** Draft checkpoints are queued; deletion must be confirmed on disk off the UI thread. */
 class SessionDraftStore(context: Context) {
     private val prefs = context.getSharedPreferences("doxaiz_session_draft", Context.MODE_PRIVATE)
 
@@ -15,7 +17,7 @@ class SessionDraftStore(context: Context) {
         prefs.edit().putString("draft", SessionDraftCodec.encode(draft)).apply()
     }
 
-    fun clear() {
-        prefs.edit().remove("draft").apply()
+    suspend fun clear() = withContext(Dispatchers.IO) {
+        check(prefs.edit().remove("draft").commit()) { "Could not persist draft removal" }
     }
 }

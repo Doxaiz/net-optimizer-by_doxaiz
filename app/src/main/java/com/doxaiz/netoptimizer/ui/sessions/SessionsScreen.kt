@@ -126,10 +126,11 @@ fun SessionsScreen(modifier: Modifier = Modifier, controller: SessionController,
                         SessionPhase.RUNNING -> "ИДЁТ ЗАМЕР"
                         SessionPhase.PAUSED -> "НА ПАУЗЕ"
                         SessionPhase.SAVING -> "СОХРАНЕНИЕ"
+                        SessionPhase.DELETING -> "УДАЛЕНИЕ"
                     }, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                     Text("%02d:%02d".format(state.seconds / 60, state.seconds % 60), style = MaterialTheme.typography.headlineMedium)
                     Text("TCP до Яндекса · успешных серий: ${state.progress.sampleCount}. При сворачивании или заряде ниже 20% — пауза.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (details) Text("Черновик сохраняется на телефон примерно каждые 5 секунд и при паузе. При сбое последние данные могут потеряться; после восстановления замер на паузе.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (details) Text("Черновик записывается примерно каждые 5 секунд и при паузе. При сбое запись может потеряться; восстановленная сессия будет на паузе.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (state.message.isNotEmpty()) Text(state.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     when (state.phase) {
                         SessionPhase.IDLE, SessionPhase.PAUSED -> {
@@ -148,7 +149,7 @@ fun SessionsScreen(modifier: Modifier = Modifier, controller: SessionController,
                                 Button(onClick = { controller.stopAndSave(foregroundSinceMs) }, modifier = Modifier.weight(1f)) { Text("Сохранить") }
                             }
                         }
-                        SessionPhase.RESTORING, SessionPhase.SAVING -> LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        SessionPhase.RESTORING, SessionPhase.SAVING, SessionPhase.DELETING -> LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                         SessionPhase.RECOVERY_ERROR -> {
                             OutlinedButton(onClick = controller::restoreDraft, modifier = Modifier.fillMaxWidth()) { Text("Повторить восстановление") }
                             TextButton(onClick = { confirmDiscard = true }, modifier = Modifier.fillMaxWidth()) { Text("Удалить черновик") }

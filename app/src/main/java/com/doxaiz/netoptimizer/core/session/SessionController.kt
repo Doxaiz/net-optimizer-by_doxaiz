@@ -23,7 +23,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.UUID
 
-enum class SessionPhase { RESTORING, RECOVERY_ERROR, IDLE, RUNNING, PAUSED, SAVING }
+enum class SessionPhase { RESTORING, RECOVERY_ERROR, IDLE, RUNNING, PAUSED, SAVING, DELETING }
 
 data class SessionUiState(
     val phase: SessionPhase = SessionPhase.IDLE,
@@ -252,11 +252,17 @@ class SessionController(
 
     fun discardDraft() {
         if (state.phase != SessionPhase.PAUSED && state.phase != SessionPhase.RECOVERY_ERROR) return
-        try {
-            drafts.clear()
-            state = SessionUiState(message = "Черновик удалён.")
-        } catch (_: Exception) {
-            state = state.copy(message = "Не удалось удалить черновик.")
+        val previous = state
+        state = state.copy(phase = SessionPhase.DELETING, message = "Удаляем черновик…")
+        scope.launch {
+            try {
+                drafts.clear()
+                state = SessionUiState(message = "Черновик удалён.")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                state = previous.copy(message = "Не удалось подтвердить удаление черновика. Попробуйте ещё раз.")
+            }
         }
     }
 
