@@ -75,26 +75,32 @@ class SignalMonitor(private val context: Context) {
     private var pollingJob: Job? = null
     private val refreshGate = CellRefreshGate<List<CellInfo>>()
     private val pollGate = SignalPollGate()
+    companion object {
+        // Shared across monitor instances, including cancelled polls still in vendor code.
+        private val pollSlots = BoundedSignalPolls(2)
+    }
 
     @Synchronized fun start(scope: CoroutineScope) {
         if (pollingJob?.isActive == true) return
         refreshGate.start()
         val token = pollGate.start()
         pollingJob = scope.launch(Dispatchers.IO) {
-            var lastRefresh: List<CellInfo>? = null
-            var refreshReceivedAt = 0L
-            while (isActive) {
-                updateTemperature(token)
-                currentCoroutineContext().ensureActive()
-                updateOperator(token)
-                currentCoroutineContext().ensureActive()
-                requestRefreshIfAllowed(token)
-                currentCoroutineContext().ensureActive()
-                val now = SystemClock.elapsedRealtime()
-                pollGate.ifCurrent(token) { refreshGate.take() }?.let { lastRefresh = it; refreshReceivedAt = now }
-                if (!hasLocationPermission() || now < refreshReceivedAt || now - refreshReceivedAt > 30_000) lastRefresh = null
-                readCells(lastRefresh, token)
-                delay(3000)
+            pollSlots.run {
+                var lastRefresh: List<CellInfo>? = null
+                var refreshReceivedAt = 0L
+                while (isActive) {
+                    updateTemperature(token)
+                    currentCoroutineContext().ensureActive()
+                    updateOperator(token)
+                    currentCoroutineContext().ensureActive()
+                    requestRefreshIfAllowed(token)
+                    currentCoroutineContext().ensureActive()
+                    val now = SystemClock.elapsedRealtime()
+                    pollGate.ifCurrent(token) { refreshGate.take() }?.let { lastRefresh = it; refreshReceivedAt = now }
+                    if (!hasLocationPermission() || now < refreshReceivedAt || now - refreshReceivedAt > 30_000) lastRefresh = null
+                    readCells(lastRefresh, token)
+                    delay(3000)
+                }
             }
         }
     }
