@@ -16,7 +16,7 @@ class MobileLoadComparisonReportTest {
         val after = sample(12_000, rx = 3_000, tx = 1_000, rxStep = 100, txStep = 200)
         val report = MobileLoadComparisonReportBuilder.build(before, after, 22_000, reliableNetwork = true)
         assertEquals("Изменение средней передачи: ↓ −200 Б/с · ↑ +50 Б/с", report.headline)
-        assertTrue(report.explanation.contains("не доказательство причины"))
+        assertTrue(report.explanation.contains("не доказывает причину"))
         assertTrue(report.explanation.contains("после замера, а не непрерывно"))
     }
 

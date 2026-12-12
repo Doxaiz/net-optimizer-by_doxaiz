@@ -118,6 +118,14 @@ internal fun TrafficHistorySearch(query: String, resultCount: Int, onQueryChange
 }
 
 @Composable
+internal fun MobileLoadGuidance(details: Boolean) {
+    Text("Пики — средние за разные интервалы, не мгновенная скорость. Это общий мобильный трафик, не скорость тарифа или отдельного приложения.",
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (details) Text("Раздача может учитываться по-разному. Причина изменений неизвестна; при всплеске приостановите ненужные загрузки и повторите замер.",
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
 internal fun MobileRateValue(rate: MobileRate?, stale: Boolean) {
     Text(if (rate != null) "↓ ${formatRate(rate.rxBytesPerSecond)}  ·  ↑ ${formatRate(rate.txBytesPerSecond)}" else "Нет данных",
         style = MaterialTheme.typography.headlineSmall,
@@ -886,7 +894,7 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
                                 MobileLoadComparisonText(before, sample, maxOf(loadComparisonClock, SystemClock.elapsedRealtime()),
                                     if (foreground) networkSnapshot.reliableFor(sample.last.networkId, sample.last.elapsedMs, SystemClock.elapsedRealtime()) else null)
                             }
-                            Text("Пики приёма и отдачи могут приходиться на разные интервалы; это не мгновенная скорость. Если есть всплеск, попробуйте приостановить соответствующие загрузки или резервное копирование и повторить замер. Расход всех мобильных интерфейсов, не скорость тарифа или отдельного приложения. Разница замеров не доказывает причину; раздача может учитываться по-разному.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            MobileLoadGuidance(details)
                         }
                         is MobileLoadResult.Failure -> Text(when (result.reason) {
                             MobileLoadFailure.NO_MOBILE -> "Выберите мобильный интернет. При подключении через VPN замер недоступен."
@@ -1084,7 +1092,7 @@ private fun LoadOptimizationCard(
     Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("СНИЗИТЬ НАГРУЗКУ НА СЕТЬ", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-            Text("Меньше фоновых загрузок — больше свободного канала.", style = MaterialTheme.typography.titleSmall)
+            Text("Попробуйте сократить ненужные фоновые загрузки.", style = MaterialTheme.typography.titleSmall)
             Button(onClick = onOptimize, enabled = !dataSaverBusy && state.phase != LoadPhase.BASELINE && state.phase != LoadPhase.CHECKING, modifier = Modifier.fillMaxWidth()) { Text("Оптимизировать сеть") }
             OutlinedButton(onClick = onManualApps, enabled = !manualAppBusy && !dataSaverBusy, modifier = Modifier.fillMaxWidth()) { Text("Настроить фон приложений") }
             manualAppNotice?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }

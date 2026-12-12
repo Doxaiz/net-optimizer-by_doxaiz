@@ -10,7 +10,7 @@ internal object MobileLoadComparisonReportBuilder {
         if (difference != null) {
             return MobileLoadComparisonReport(
                 "Изменение средней передачи: ↓ ${signed(difference.rxBytesPerSecond)} · ↑ ${signed(difference.txBytesPerSecond)}",
-                "Разница доступна менее 10 минут после первого замера при совпадении сети. Условия сети проверены после замера, а не непрерывно. Это не доказательство причины или ускорения: счётчики общие, а одинаковая сеть не гарантирует непрерывную связь и одинаковые условия между замерами."
+                "Сравнение доступно до 10 минут при совпадении сети. Условия проверены после замера, а не непрерывно. Общий трафик не доказывает причину или ускорение."
             )
         }
         val status = MobileLoadComparison.status(before, after, nowElapsedMs, reliableNetwork)

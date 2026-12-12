@@ -65,4 +65,17 @@ class TrafficHistorySearchTest {
         compose.onNodeWithText("Нет данных").assertIsDisplayed()
         compose.onNodeWithText("Последний опрос устарел. Ждём обновления.").assertIsDisplayed()
     }
+    @Test fun mobileLoadGuidanceKeepsEssentialCaveatsAtDoubleFontSize() {
+        val details = mutableStateOf(false)
+        compose.setContent {
+            val density = LocalDensity.current.density
+            CompositionLocalProvider(LocalDensity provides Density(density, fontScale = 2f)) {
+                Column { MobileLoadGuidance(details.value) }
+            }
+        }
+        compose.onNodeWithText("Пики — средние за разные интервалы, не мгновенная скорость. Это общий мобильный трафик, не скорость тарифа или отдельного приложения.").assertIsDisplayed()
+        compose.onNodeWithText("Раздача может учитываться по-разному. Причина изменений неизвестна; при всплеске приостановите ненужные загрузки и повторите замер.").assertDoesNotExist()
+        compose.runOnIdle { details.value = true }
+        compose.onNodeWithText("Раздача может учитываться по-разному. Причина изменений неизвестна; при всплеске приостановите ненужные загрузки и повторите замер.").assertIsDisplayed()
+    }
 }
