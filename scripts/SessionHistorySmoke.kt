@@ -1,0 +1,22 @@
+import com.doxaiz.netoptimizer.core.session.SessionInsights
+
+fun main() {
+    val encoded = (0 until 100_000).joinToString(",") + ",invalid,-1,100000,oops"
+    check(SessionInsights.historyValues(encoded) == (99_881..100_000).toList())
+    check(SessionInsights.historyValues("0,-1,invalid, +1,2147483647,2147483648") == listOf(0, 1, Int.MAX_VALUE))
+    check(SessionInsights.historyValues("").isEmpty())
+    val random = java.util.Random(41)
+    repeat(300) {
+        val input = List(random.nextInt(400)) {
+            when (random.nextInt(6)) {
+                0 -> "bad"
+                1 -> "-1"
+                2 -> " 2147483648 "
+                else -> " ${random.nextInt(10_000)} "
+            }
+        }.joinToString(",")
+        val expected = input.split(',').mapNotNull { it.trim().toIntOrNull()?.takeIf { n -> n >= 0 } }.takeLast(120)
+        check(SessionInsights.historyValues(input) == expected)
+    }
+    println("Session history: bounded tail of 100,000 values; 300 randomized legacy cases match")
+}

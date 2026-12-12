@@ -40,6 +40,13 @@ class SessionInsightsTest {
         assertEquals(120, history.last())
     }
 
+    @Test fun longLegacyHistoryKeepsTheLastValidValuesInOrder() {
+        val encoded = (0 until 100_000).joinToString(",") + ",invalid,-1, 100000 ,oops"
+        val history = SessionInsights.historyValues(encoded)
+        assertEquals((99_881..100_000).toList(), history)
+        assertEquals(listOf(0, 1, 2), SessionInsights.historyValues(" 0 ,invalid, +1, -0,2" ).distinct())
+    }
+
     @Test fun durationIncludesSecondsAndHours() {
         assertEquals("0 мин 05 с", SessionInsights.formatDuration(5))
         assertEquals("1 мин 00 с", SessionInsights.formatDuration(60))

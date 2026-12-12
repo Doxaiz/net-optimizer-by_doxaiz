@@ -39,7 +39,15 @@ object SessionInsights {
     }
 
     /** Stored series consists of successful batch averages; it has no timestamps or failed batches. */
-    fun historyValues(encoded: String): List<Int> = encoded.split(',')
-        .mapNotNull { it.trim().toIntOrNull()?.takeIf { n -> n >= 0 } }
-        .takeLast(120)
+    fun historyValues(encoded: String): List<Int> {
+        // Legacy or damaged rows may contain far more than 120 values. Do not
+        // allocate a list for every token just to draw the tail of the graph.
+        val recent = java.util.ArrayDeque<Int>(120)
+        encoded.splitToSequence(',').forEach { token ->
+            val value = token.trim().toIntOrNull()?.takeIf { it >= 0 } ?: return@forEach
+            if (recent.size == 120) recent.removeFirst()
+            recent.addLast(value)
+        }
+        return recent.toList()
+    }
 }
