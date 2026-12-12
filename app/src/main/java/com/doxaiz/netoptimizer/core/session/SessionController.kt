@@ -145,6 +145,7 @@ class SessionController(
         checkpoint()
         val tester = PingTester(context)
         probeJob = scope.launch {
+            val dnsRetry = SessionDnsRetry()
             while (true) {
                 if (!guard.valid(CellularNetwork.active(context))) {
                     pause("Сессия приостановлена: мобильная сеть недоступна или изменилась.")
@@ -157,6 +158,7 @@ class SessionController(
                     pause("Сессия приостановлена: мобильная сеть недоступна или изменилась.")
                     return@launch
                 }
+                var waitMs = 5_000L
                 when (outcome.action) {
                     SessionProbeAction.PAUSE_BATTERY -> {
                         pause("Сессия приостановлена: заряд ниже 20% или данные батареи недоступны.")
@@ -178,8 +180,18 @@ class SessionController(
                         pause("Сессия приостановлена: не удалось выполнить замер. Попробуйте снова.")
                         return@launch
                     }
-                    SessionProbeAction.RETRY_DNS -> state = state.copy(message = "Не удалось определить адрес цели; повторяем замер.")
+                    SessionProbeAction.RETRY_DNS -> {
+                        val decision = dnsRetry.failed()
+                        val retryAfter = decision.retryAfterMs
+                        if (retryAfter == null) {
+                            pause("Сессия на паузе: не удалось определить адрес после ${decision.failures} попыток. Проверьте сеть и продолжите вручную.")
+                            return@launch
+                        }
+                        waitMs = retryAfter
+                        state = state.copy(message = "Не удалось определить адрес (${decision.failures}/${SessionDnsRetry.MAX_FAILURES}). Повторяем.")
+                    }
                     SessionProbeAction.RECORD -> {
+                        dnsRetry.completedSeries()
                         val result = requireNotNull(outcome.result)
                         val progress = try {
                             state.progress.addCompleted(result.avgMs, result.attemptsMade, result.successfulAttempts)
@@ -191,7 +203,7 @@ class SessionController(
                         checkpoint()
                     }
                 }
-                delay(5000)
+                delay(waitMs)
             }
         }
         tickerJob = scope.launch {

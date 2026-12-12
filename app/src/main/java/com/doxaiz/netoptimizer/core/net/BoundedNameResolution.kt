@@ -4,6 +4,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.CancellationException
 import java.util.concurrent.Semaphore
 import kotlin.coroutines.EmptyCoroutineContext
@@ -16,6 +17,11 @@ internal class BoundedNameResolution(maxOutstanding: Int) {
     init {
         require(maxOutstanding > 0)
         slots = Semaphore(maxOutstanding)
+    }
+
+    suspend fun <T : Any> resolveWithin(timeoutMs: Long, lookup: () -> T?): T? {
+        require(timeoutMs > 0)
+        return withTimeoutOrNull(timeoutMs) { resolve(lookup) }
     }
 
     suspend fun <T : Any> resolve(lookup: () -> T?): T? {
@@ -54,5 +60,6 @@ internal class BoundedNameResolution(maxOutstanding: Int) {
 /** Shared across screens and target batches; no queue of background DNS lookups. */
 internal object NetworkNameResolution {
     private val resolver = BoundedNameResolution(16)
-    suspend fun <T : Any> resolve(lookup: () -> T?): T? = resolver.resolve(lookup)
+    private const val LOOKUP_TIMEOUT_MS = 10_000L
+    suspend fun <T : Any> resolve(lookup: () -> T?): T? = resolver.resolveWithin(LOOKUP_TIMEOUT_MS, lookup)
 }

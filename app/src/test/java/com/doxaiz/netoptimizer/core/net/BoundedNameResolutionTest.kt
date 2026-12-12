@@ -2,6 +2,7 @@ package com.doxaiz.netoptimizer.core.net
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -47,6 +48,44 @@ class BoundedNameResolutionTest {
         }
         assertEquals("recovered", recovered)
         assertFalse(latePublished.get())
+    }
+
+    @Test fun timeoutReturnsNullButDoesNotFreeTheStillRunningSystemCall() = runBlocking {
+        val resolver = BoundedNameResolution(1)
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val pending = async {
+            resolver.resolveWithin(2_000) { entered.countDown(); check(release.await(10, TimeUnit.SECONDS)); "late" }
+        }
+        try {
+            assertTrue(withContext(Dispatchers.IO) { entered.await(5, TimeUnit.SECONDS) })
+            assertNull(withTimeout(5_000) { pending.await() })
+            var called = false
+            assertNull(resolver.resolve { called = true; "unexpected" })
+            assertFalse(called)
+        } finally { release.countDown() }
+        val recovered = withTimeout(5_000) {
+            var value: String?
+            do { value = resolver.resolve { "recovered" }; if (value == null) delay(10) } while (value == null)
+            value
+        }
+        assertEquals("recovered", recovered)
+    }
+
+    @Test fun callerCancellationIsNotConvertedIntoTimeout() = runBlocking {
+        val resolver = BoundedNameResolution(1)
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val completed = AtomicBoolean(false)
+        val job = launch {
+            resolver.resolveWithin(30_000) { entered.countDown(); check(release.await(5, TimeUnit.SECONDS)); "late" }
+            completed.set(true)
+        }
+        try {
+            assertTrue(withContext(Dispatchers.IO) { entered.await(5, TimeUnit.SECONDS) })
+            withTimeout(2_000) { job.cancelAndJoin() }
+            assertFalse(completed.get())
+        } finally { release.countDown() }
     }
 
     @Test fun cancellationFromLookupIsNotReportedAsResolutionFailure() = runBlocking {

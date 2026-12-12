@@ -12,6 +12,7 @@ coroutines=${COROUTINES_JAR:-"$kotlin_home/lib/kotlinx-coroutines-core-jvm.jar"}
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 src=app/src/main/java/com/doxaiz/netoptimizer/core/net
-kotlinc -cp "$coroutines" "$src/BoundedNameResolution.kt" scripts/NameResolutionSmoke.kt \
+kotlinc -cp "$coroutines" "$src/BoundedNameResolution.kt" \
+    app/src/main/java/com/doxaiz/netoptimizer/core/session/SessionDnsRetry.kt scripts/NameResolutionSmoke.kt \
     -include-runtime -d "$tmp/name-resolution.jar"
 java -cp "$tmp/name-resolution.jar:$coroutines" com.doxaiz.netoptimizer.core.net.NameResolutionSmokeKt

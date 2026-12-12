@@ -1,6 +1,8 @@
 package com.doxaiz.netoptimizer.core.net
 
+import com.doxaiz.netoptimizer.core.session.SessionDnsRetry
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -46,4 +48,25 @@ fun main() = runBlocking {
         firstRelease.countDown()
         secondRelease.countDown()
     }
+    val timedResolver = BoundedNameResolution(1)
+    val timedEntered = CountDownLatch(1)
+    val timedRelease = CountDownLatch(1)
+    val pending = async {
+        timedResolver.resolveWithin(1_000) { timedEntered.countDown(); check(timedRelease.await(8, TimeUnit.SECONDS)); "late" }
+    }
+    try {
+        check(withContext(Dispatchers.IO) { timedEntered.await(5, TimeUnit.SECONDS) })
+        check(withTimeout(3_000) { pending.await() } == null)
+        var unexpectedlyStarted = false
+        check(timedResolver.resolve { unexpectedlyStarted = true; "other" } == null && !unexpectedlyStarted)
+        println("Timed-out lookup returns no result and retains its slot until it really ends")
+    } finally { timedRelease.countDown() }
+    val policy = SessionDnsRetry()
+    check(policy.failed() == SessionDnsRetry.Decision(1, 5_000))
+    check(policy.failed() == SessionDnsRetry.Decision(2, 10_000))
+    check(policy.failed() == SessionDnsRetry.Decision(3, null))
+    check(policy.failed() == SessionDnsRetry.Decision(3, null))
+    policy.completedSeries()
+    check(policy.failed() == SessionDnsRetry.Decision(1, 5_000))
+    println("Session retries: 5 and 10 seconds, then pause; a completed series resets the count")
 }
