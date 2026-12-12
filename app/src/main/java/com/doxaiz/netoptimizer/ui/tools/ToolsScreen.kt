@@ -446,7 +446,7 @@ fun ToolsScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foregroun
                                 SpeedStatus.NO_CELLULAR -> "Мобильная сеть недоступна для замера. При подключении через VPN тест не запускается."
                                 SpeedStatus.NETWORK_CHANGED -> "Мобильная сеть изменилась или пропала; результат сброшен."
                                 SpeedStatus.LOW_BATTERY -> "Тест остановлен: заряд ниже 20% или недоступен."
-                                SpeedStatus.BUSY -> "Предыдущие замеры ещё завершаются. Подождите и попробуйте снова."
+                                SpeedStatus.BUSY -> "Предыдущие замеры ещё завершаются. Подождите; если ошибка не исчезнет, перезапустите приложение."
                                 SpeedStatus.COMPLETED -> if (displayStatus != SpeedDisplayStatus.COMPLETE) "Не все замеры удались: сервер недоступен, ответ неполный или истекло время." else "Скорость зависит от сервера, сигнала и загрузки сети."
                             }
                             Text(message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

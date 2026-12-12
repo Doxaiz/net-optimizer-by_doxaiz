@@ -5,7 +5,6 @@ import android.net.Network
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.SystemClock
-import kotlinx.coroutines.Dispatchers
 import java.net.HttpURLConnection
 import java.net.Socket
 import java.net.InetAddress
@@ -15,7 +14,6 @@ import java.security.SecureRandom
 import java.util.concurrent.CancellationException
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
-import kotlin.coroutines.EmptyCoroutineContext
 
 /** Foreground-only, bounded transfers to Cloudflare, bound to the original cellular network. */
 class SpeedTester(private val context: Context) {
@@ -28,10 +26,10 @@ class SpeedTester(private val context: Context) {
             onCancel = {
                 cancelled.set(true)
                 // Disconnect off the main thread: a vendor's socket implementation can block.
-                Dispatchers.IO.dispatch(EmptyCoroutineContext, Runnable {
+                abortRequests.schedule {
                     try { probeSocket.get()?.close() } catch (_: Exception) { }
                     try { connection.get()?.disconnect() } catch (_: Exception) { }
-                })
+                }
             },
             work = {
                 val network = CellularNetwork.active(context)
@@ -121,7 +119,7 @@ class SpeedTester(private val context: Context) {
             // The cooperative checks cannot run while HttpURLConnection is blocked in I/O.
             // Disconnect on a separate daemon thread at the deadline; some vendor
             // implementations may not unblock immediately, so this remains best effort.
-            TransferWatchdog(MAX_TRANSFER_MILLIS) { conn.disconnect() }.use { watchdog ->
+            TransferWatchdog(MAX_TRANSFER_MILLIS) { abortRequests.schedule { conn.disconnect() } }.use { watchdog ->
                 var lastSafetyCheck = start
                 fun checkDeadline() {
                     if (cancelled.get()) throw CancellationException()
@@ -190,6 +188,8 @@ class SpeedTester(private val context: Context) {
     companion object {
         // Includes callers that were cancelled while a vendor I/O call is still blocked.
         private val workers = BoundedSpeedWorkers(2)
+        // Do not let hanging vendor close/disconnect implementations spawn unbounded aborts.
+        private val abortRequests = BoundedAbortRequests(2)
         private const val MAX_TRANSFER_MILLIS = 45_000L
         private const val MAX_TRANSFER_NANOS = MAX_TRANSFER_MILLIS * 1_000_000L
     }

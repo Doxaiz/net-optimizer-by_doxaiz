@@ -9,6 +9,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -45,5 +46,17 @@ class SpeedWorkerLimitInstrumentedTest {
             value
         }
         assertEquals("ok", result)
+    }
+    @Test fun blockedAbortCannotCreateUnlimitedAdditionalRequests() {
+        val requests = BoundedAbortRequests(1)
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        try {
+            assertTrue(requests.schedule { entered.countDown(); check(release.await(8, TimeUnit.SECONDS)) })
+            assertTrue(entered.await(5, TimeUnit.SECONDS))
+            repeat(100) { assertFalse(requests.schedule { error("Unexpected abort") }) }
+        } finally {
+            release.countDown()
+        }
     }
 }

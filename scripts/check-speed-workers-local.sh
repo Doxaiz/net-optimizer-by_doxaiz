@@ -8,5 +8,7 @@ coroutines=${COROUTINES_JAR:-"$(dirname "$(dirname "$compiler")")/lib/kotlinx-co
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 kotlinc -cp "$coroutines" app/src/main/java/com/doxaiz/netoptimizer/core/net/BoundedSpeedWorkers.kt \
-    scripts/SpeedWorkersSmoke.kt -include-runtime -d "$tmp/workers.jar"
+    app/src/main/java/com/doxaiz/netoptimizer/core/net/BoundedAbortRequests.kt \
+    scripts/SpeedWorkersSmoke.kt scripts/SpeedAbortSmoke.kt -include-runtime -d "$tmp/workers.jar"
 java -cp "$tmp/workers.jar:$coroutines" com.doxaiz.netoptimizer.core.net.SpeedWorkersSmokeKt
+java -cp "$tmp/workers.jar:$coroutines" com.doxaiz.netoptimizer.core.net.SpeedAbortSmokeKt
