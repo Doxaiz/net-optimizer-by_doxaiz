@@ -10,6 +10,7 @@ import com.doxaiz.netoptimizer.core.net.LoadedLatency
 import com.doxaiz.netoptimizer.core.net.SpeedResult
 import com.doxaiz.netoptimizer.core.net.SpeedStatus
 import com.doxaiz.netoptimizer.core.net.NetworkConditions
+import com.doxaiz.netoptimizer.core.net.NetworkConditionSnapshot
 import androidx.compose.ui.test.performClick
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -57,7 +58,7 @@ class NetworkConditionsCardTest {
     @Test fun conditionsAreRereadWhenScreenReturns() {
         val visible = mutableStateOf(true)
         val generation = mutableStateOf(0)
-        var current: NetworkConditions? = usable
+        var current: NetworkConditionSnapshot? = NetworkConditionSnapshot(42, usable, 1_000)
         var reads = 0
         compose.setContent {
             val state = rememberNetworkConditionState(visible.value, generation.value) { reads++; current }
@@ -68,7 +69,7 @@ class NetworkConditionsCardTest {
         compose.onNodeWithText("Условия недоступны").assertIsDisplayed()
         compose.runOnIdle { assertEquals(1, reads); visible.value = true }
         compose.onNodeWithText("Условия недоступны").assertIsDisplayed()
-        compose.runOnIdle { assertEquals(2, reads); current = usable; generation.value++ }
+        compose.runOnIdle { assertEquals(2, reads); current = NetworkConditionSnapshot(42, usable, 2_000); generation.value++ }
         compose.onNodeWithText("Условия получены").assertIsDisplayed()
         compose.runOnIdle { assertEquals(3, reads) }
     }
@@ -101,6 +102,26 @@ class NetworkConditionsCardTest {
         }
         compose.onNodeWithText("ЗАДЕРЖКА ПРИ СКАЧИВАНИИ").assertDoesNotExist()
         compose.onNodeWithText("ЗАДЕРЖКА ПРИ ОТДАЧЕ").assertDoesNotExist()
+    }
+
+    @Test fun staleSnapshotHidesOldVerdictAndCanBeRefreshed() {
+        val now = mutableStateOf(1_000L)
+        val snapshot = mutableStateOf<NetworkConditionSnapshot?>(NetworkConditionSnapshot(42, usable, 1_000))
+        var refreshed = false
+        compose.setContent {
+            NetworkConditionsSnapshotCard(snapshot.value, true, now.value) {
+                refreshed = true
+                snapshot.value = NetworkConditionSnapshot(42, usable, now.value)
+            }
+        }
+        compose.onNodeWithText("Android не сообщает об ограничениях сети.").assertIsDisplayed()
+        compose.runOnIdle { now.value = 11_001L }
+        compose.onNodeWithText("Android не сообщает об ограничениях сети.").assertDoesNotExist()
+        compose.onNodeWithText("Условия сети устарели. Обновите данные.").assertIsDisplayed()
+        compose.onNodeWithText("Обновить условия сети").assertIsDisplayed().performClick()
+        compose.runOnIdle { assertTrue(refreshed) }
+        compose.onNodeWithText("Android не сообщает об ограничениях сети.").assertIsDisplayed()
+        compose.onNodeWithText("Условия сети устарели. Обновите данные.").assertDoesNotExist()
     }
 
 }

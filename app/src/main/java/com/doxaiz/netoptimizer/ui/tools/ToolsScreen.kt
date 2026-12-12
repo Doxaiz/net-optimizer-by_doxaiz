@@ -82,6 +82,8 @@ import com.doxaiz.netoptimizer.core.net.NetworkConditionLevel
 import com.doxaiz.netoptimizer.core.net.NetworkConditionPolicy
 import com.doxaiz.netoptimizer.core.net.NetworkConditionReader
 import com.doxaiz.netoptimizer.core.net.NetworkConditions
+import com.doxaiz.netoptimizer.core.net.NetworkConditionSnapshot
+import com.doxaiz.netoptimizer.core.net.isFresh
 import com.doxaiz.netoptimizer.ui.theme.AccentCyan
 import com.doxaiz.netoptimizer.ui.theme.AccentGreen
 import com.doxaiz.netoptimizer.ui.theme.AccentRed
@@ -170,8 +172,18 @@ fun ToolsScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foregroun
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var foreground by remember(lifecycle) { mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) }
     var resumeGeneration by remember(lifecycle) { mutableIntStateOf(0) }
-    var networkConditions by rememberNetworkConditionState(foreground && section == ToolsSection.TESTS, resumeGeneration) {
-        NetworkConditionReader.read(context)
+    var networkSnapshot by rememberNetworkConditionState(foreground && section == ToolsSection.TESTS, resumeGeneration) {
+        NetworkConditionReader.readSnapshot(context)
+    }
+    var networkConditionClock by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
+    LaunchedEffect(foreground, section, networkSnapshot) {
+        if (foreground && section == ToolsSection.TESTS && networkSnapshot != null) {
+            do {
+                networkConditionClock = SystemClock.elapsedRealtime()
+                if (!networkSnapshot.isFresh(networkConditionClock)) break
+                delay(1_000)
+            } while (true)
+        }
     }
     LaunchedEffect(speed, foreground, section) {
         speedNetworkChecked = false
@@ -205,7 +217,7 @@ fun ToolsScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foregroun
             if (event == Lifecycle.Event.ON_START) { foreground = true; resumeGeneration++ }
             if (event == Lifecycle.Event.ON_STOP) {
                 foreground = false
-                networkConditions = null
+                networkSnapshot = null
                 signalHistory = emptyList()
                 speedJob?.cancel()
                 benchJob?.cancel()
@@ -409,7 +421,11 @@ fun ToolsScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foregroun
                     }
                 }
             }
-            if (section == ToolsSection.TESTS) item { NetworkConditionsCard(networkConditions) { networkConditions = NetworkConditionReader.read(context) } }
+            if (section == ToolsSection.TESTS) item {
+                NetworkConditionsSnapshotCard(networkSnapshot, foreground, maxOf(networkConditionClock, SystemClock.elapsedRealtime())) {
+                    networkSnapshot = NetworkConditionReader.readSnapshot(context)
+                }
+            }
             if (section == ToolsSection.DNS) item { PrivateDnsCard() }
             // Спидтест
             if (section == ToolsSection.TESTS) item {
@@ -828,8 +844,16 @@ internal fun SignalHistoryCard(points: List<SignalObservation>, nowMs: Long) {
 internal fun NetworkConditionsCardForTest(conditions: NetworkConditions?, onRefresh: () -> Unit) =
     NetworkConditionsCard(conditions, onRefresh)
 
+/** A stale observation must not be rendered as a current network verdict. */
 @Composable
-private fun NetworkConditionsCard(conditions: NetworkConditions?, onRefresh: () -> Unit) {
+internal fun NetworkConditionsSnapshotCard(snapshot: NetworkConditionSnapshot?, foreground: Boolean, nowElapsedMs: Long, onRefresh: () -> Unit) {
+    val stale = foreground && snapshot != null && !snapshot.isFresh(nowElapsedMs)
+    val conditions = snapshot?.takeIf { foreground && it.isFresh(nowElapsedMs) }?.conditions
+    NetworkConditionsCard(conditions, onRefresh, stale)
+}
+
+@Composable
+private fun NetworkConditionsCard(conditions: NetworkConditions?, onRefresh: () -> Unit, stale: Boolean = false) {
     val verdict = conditions?.let { NetworkConditionPolicy.verdict(it) }
     DoxaizCard(accent = when (verdict?.level) {
         NetworkConditionLevel.GOOD -> AccentGreen
@@ -855,7 +879,7 @@ private fun NetworkConditionsCard(conditions: NetworkConditions?, onRefresh: () 
                 )
             }
             if (verdict == null) {
-                Text("Условия мобильной сети недоступны: активная сеть может отсутствовать или Android не предоставил её данные.", style = MaterialTheme.typography.bodyMedium)
+                Text(if (stale) "Условия сети устарели. Обновите данные." else "Условия мобильной сети недоступны: активная сеть может отсутствовать или Android не предоставил её данные.", style = MaterialTheme.typography.bodyMedium)
             } else {
                 Text(verdict.headline, style = MaterialTheme.typography.bodyMedium,
                     color = when (verdict.level) {

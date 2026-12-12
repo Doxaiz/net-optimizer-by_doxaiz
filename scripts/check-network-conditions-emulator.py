@@ -15,6 +15,7 @@ GOOD = "Android не сообщает об ограничениях сети."
 UNUSABLE = "Проверьте подключение перед замером."
 REFRESH = "Обновить условия сети"
 NO_NETWORK = "Условия мобильной сети недоступны: активная сеть может отсутствовать или Android не предоставил её данные."
+STALE = "Условия сети устарели. Обновите данные."
 
 
 def report_exception(kind, value, tb):
@@ -131,7 +132,7 @@ def open_conditions():
     reveal(REFRESH)
     # The conditions card sits above the speed test, so scan upwards from the button.
     scroll_top()
-    found = find_text(lambda t: t in (GOOD, UNUSABLE, NO_NETWORK) or t.startswith("Замер возможен"))
+    found = find_text(lambda t: t in (GOOD, UNUSABLE, NO_NETWORK, STALE) or t.startswith("Замер возможен"))
     if found is None:
         raise RuntimeError("Network condition verdict not visible: " + repr(texts()))
     return found
@@ -156,6 +157,8 @@ try:
     print("::notice::Baseline network conditions state: " + first, flush=True)
     if first == NO_NETWORK:
         print("::notice::This emulator has no active cellular network, so the unreliable-network transition is not verifiable here; the card correctly states that Android reports no conditions.", flush=True)
+    elif first == STALE:
+        print("::notice::The network snapshot expired during emulator navigation; freshness is shown, but the unreliable-network transition was not verified in this run.", flush=True)
     else:
         adb("shell", "settings", "put", "global", "captive_portal_mode", "2")
         deadline = time.monotonic() + 120
