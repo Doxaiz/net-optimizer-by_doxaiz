@@ -1,5 +1,11 @@
 package com.doxaiz.netoptimizer.core.traffic
 
+import android.accessibilityservice.AccessibilityServiceInfo
+import android.content.ComponentName
+import android.content.Context
+import android.provider.Settings
+import android.view.accessibility.AccessibilityManager
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -10,6 +16,24 @@ import org.junit.runner.RunWith
 /** Synthetic data only; this does not exercise Android's historical statistics service. */
 @RunWith(AndroidJUnit4::class)
 class TrafficRankingInstrumentedTest {
+    @Test fun readsCurrentInputProtectionFromAndroidWithoutChangingRoles() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val id = Settings.Secure.getString(context.contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD)
+        val keyboard = ComponentName.unflattenFromString(id ?: "")?.packageName
+        val protected = DeviceInputProtection.read(context)
+        if (keyboard == null) {
+            assertNull(protected) // Fail closed if Android supplies no usable keyboard identity.
+        } else {
+            assertTrue(protected != null && keyboard in protected)
+            val manager = context.getSystemService(AccessibilityManager::class.java)!!
+            val services = manager.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
+            for (service in services) {
+                val name = service.resolveInfo?.serviceInfo?.packageName
+                if (!name.isNullOrBlank()) assertTrue(name in protected!!)
+            }
+        }
+    }
+
     @Test fun comparesSyntheticMobileWindowsOnlyWhenCompatible() {
         fun sample(start: Long, network: Long, rx: Long, tx: Long, step: Long): MobileLoadSample =
             MobileLoadWindow.result((0..5).map { i -> MobileCounters(network, start + i * 2_000L, rx + i * step, tx + i * step) })!!

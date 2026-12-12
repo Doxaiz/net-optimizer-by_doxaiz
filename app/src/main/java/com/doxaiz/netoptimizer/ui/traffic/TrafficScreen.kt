@@ -565,7 +565,7 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
         manualAppJob = scope.launch {
             try {
                 if (!monitor.canStopNow(app)) {
-                    manualAppNotice = "Приложение защищено или изменилось; настройки не открыты."
+                    manualAppNotice = "Не пройдена проверка защиты; настройки не открыты."
                     return@launch
                 }
                 if (compare) {
@@ -577,7 +577,7 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
                 // Revalidate after the potentially long measurement, before launching Android settings.
                 if (!monitor.canStopNow(app)) {
                     optimizer.clear()
-                    manualAppNotice = "Приложение защищено или изменилось; настройки не открыты."
+                    manualAppNotice = "Не пройдена проверка защиты; настройки не открыты."
                     return@launch
                 }
                 currentCoroutineContext().ensureActive()
@@ -757,7 +757,7 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
                                     val allowed = monitor.canStopNow(target)
                                     currentCoroutineContext().ensureActive()
                                     when {
-                                        !allowed -> notice = "Приложение защищено или изменилось; команда не отправлена."
+                                        !allowed -> notice = "Не пройдена проверка защиты; команда не отправлена."
                                         initial != null && CellularNetwork.active(context) != initial -> notice = "Мобильная сеть изменилась; команда не отправлена."
                                         initial != null && ShizukuManager.isReady() && ShizukuManager.forceStopApp(pkg) -> {
                                             notice = "Команда остановки принята: ${app.label}. Эффект на сеть не проверен."
@@ -958,7 +958,7 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
                 val text = when (result.outcome) {
                     StopOutcome.SENT -> "команда принята"
                     StopOutcome.FAILED -> "не удалось отправить команду"
-                    StopOutcome.PROTECTED_OR_CHANGED -> "пропущено: защита или изменение приложения"
+                    StopOutcome.PROTECTED_OR_CHANGED -> "пропущено: защита или ошибка проверки"
                 }
                 Text("${result.target.label}: $text", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }

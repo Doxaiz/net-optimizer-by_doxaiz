@@ -222,7 +222,10 @@ class TrafficMonitor(private val context: Context) {
                         .map { it.activityInfo?.packageName ?: error("HOME candidate unavailable") }
                 }
             ) ?: return@withContext false
-            val protected = protectedByUser() + protectedPackages + roles
+            // A user-installed keyboard or accessibility service can be essential even
+            // when it is not a system app. Read these roles again before each action.
+            val inputPackages = DeviceInputProtection.read(context) ?: return@withContext false
+            val protected = protectedByUser() + protectedPackages + roles + inputPackages
             StopPolicy.eligible(target, Process.myUid(), info.uid, packages,
                 info.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0, protected)
         } catch (e: kotlinx.coroutines.CancellationException) {
