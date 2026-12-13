@@ -19,6 +19,8 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -360,15 +362,8 @@ fun ToolsScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foregroun
                         Text("Стабилизация 4G / 5G", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text("Тип сети выбирается вручную в настройках телефона: обычно доступны предпочтение 4G или автоматический 5G/4G с резервными сетями. Доступные варианты зависят от устройства и оператора; лучший режим нужно проверить замерами.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text("Приложение не переключает режим и не умеет подтвердить работу VoLTE. Режимы только LTE или NR/LTE могут нарушить звонки и SMS; NR only также может отключить интернет. Не меняйте их без проверки и возможности вернуть исходный режим.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text("Анти-сон модема (Keep-Alive)")
-                                Text("DNS-запрос example.com к 1.1.1.1 по UDP каждые 3 с. Только на этом экране; при сворачивании останавливается. При низком заряде или потере мобильной сети — пауза и повторные попытки, пока экран открыт. Эффект не гарантирован; расходует батарею и трафик.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text(keepAliveState.description(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-                            }
-                            Switch(checked = keepAliveState != KeepAliveStatus.STOPPED, onCheckedChange = {
-                                if (it) keepAliveEngine.start(scope, KeepAliveProfile.MAX) else keepAliveEngine.stop()
-                            })
+                        KeepAliveControl(keepAliveState) {
+                            if (it) keepAliveEngine.start(scope, KeepAliveProfile.MAX) else keepAliveEngine.stop()
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(onClick = { radioError = !openRadioInfo(context) }, modifier = Modifier.weight(1f)) { Text("📡 Открыть настройки сети") }
@@ -743,6 +738,21 @@ private fun SpeedHints(result: SpeedResult) {
         Text("Недостаточно данных для сравнения TCP-задержки при $missingLatency. Это не означает, что задержка не выросла.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     Text("Пороги условные. Тест не определяет причину неполадок или качество игры. Повторный замер расходует трафик.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+/** This switch requests experimental traffic; it does not guarantee modem state. */
+@Composable
+internal fun KeepAliveControl(state: KeepAliveStatus, onToggle: (Boolean) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("Поддержание соединения · эксперимент")
+            Text("DNS-запрос example.com на 1.1.1.1 через мобильную сеть, с паузой 3 с между запросами. Низкий заряд или потеря сети — пауза; сворачивание — остановка. Расходует трафик и батарею, улучшение не гарантировано.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(state.description(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+        }
+        Switch(checked = state != KeepAliveStatus.STOPPED, onCheckedChange = onToggle,
+            modifier = Modifier.semantics { contentDescription = "Поддержание соединения, эксперимент" })
+    }
 }
 
 @Composable

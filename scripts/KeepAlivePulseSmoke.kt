@@ -60,6 +60,44 @@ fun main() = runBlocking {
     val checks = AtomicInteger()
     check(runner.send(interruption = { if (checks.incrementAndGet() == 1) null else KeepAliveStatus.PAUSED_NO_CELLULAR }, bind = {}, send = { error("network changed") }) == KeepAliveStatus.PAUSED_NO_CELLULAR)
     println("Capacity recovered; battery, bind failure and network change stop a new send")
+    val afterSendChecks = AtomicInteger()
+    check(runner.send(interruption = {
+        if (afterSendChecks.incrementAndGet() < 3) null else KeepAliveStatus.PAUSED_BATTERY
+    }, bind = {}, send = {}) == KeepAliveStatus.PAUSED_BATTERY)
+    val blockedRunner = KeepAlivePulseRunner(1, BoundedAbortRequests(1))
+    val blockingBind = CountDownLatch(1)
+    val blockingClose = CountDownLatch(1)
+    val allowBind = CountDownLatch(1)
+    val allowClose = CountDownLatch(1)
+    val socket = object : DatagramSocket() {
+        override fun close() {
+            blockingClose.countDown()
+            check(allowClose.await(15, TimeUnit.SECONDS))
+            super.close()
+        }
+    }
+    val closeJob = launch {
+        blockedRunner.send(createSocket = { socket }, interruption = { null }, bind = {
+            blockingBind.countDown(); check(allowBind.await(15, TimeUnit.SECONDS))
+        }, send = { error("cancelled") })
+    }
+    try {
+        check(withContext(Dispatchers.IO) { blockingBind.await(5, TimeUnit.SECONDS) })
+        withTimeout(2_000) { closeJob.cancelAndJoin() }
+        check(withContext(Dispatchers.IO) { blockingClose.await(5, TimeUnit.SECONDS) })
+        repeat(1_000) {
+            check(blockedRunner.send(interruption = { null }, bind = { error("bind") }, send = { error("send") }) == KeepAliveStatus.BUSY)
+        }
+    } finally { allowClose.countDown(); allowBind.countDown() }
+    withTimeout(5_000) {
+        while (true) {
+            val status = blockedRunner.send(interruption = { KeepAliveStatus.PAUSED_BATTERY }, bind = { error("bind") }, send = { error("send") })
+            if (status != KeepAliveStatus.BUSY) { check(status == KeepAliveStatus.PAUSED_BATTERY); break }
+            delay(10)
+        }
+    }
+    println("Blocked close does not block cancellation, and battery change after send is not reported as sent")
+
     val loopRunner = KeepAlivePulseRunner(1, BoundedAbortRequests(1))
     val loopEntered = CountDownLatch(1)
     val loopRelease = CountDownLatch(1)

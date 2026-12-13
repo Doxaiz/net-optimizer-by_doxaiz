@@ -53,4 +53,17 @@ class KeepAlivePulseRunnerTest {
         )
         assertEquals(KeepAliveStatus.PAUSED_NO_CELLULAR, status)
     }
+
+    @Test fun postSendBatteryChangeIsNotReportedAsSuccessful() = runBlocking {
+        val runner = KeepAlivePulseRunner(1, BoundedAbortRequests(1))
+        val checks = AtomicInteger()
+        val sends = AtomicInteger()
+        val status = runner.send(
+            interruption = { if (checks.incrementAndGet() < 3) null else KeepAliveStatus.PAUSED_BATTERY },
+            bind = {}, send = { sends.incrementAndGet() }
+        )
+        assertEquals(1, sends.get())
+        assertEquals(KeepAliveStatus.PAUSED_BATTERY, status)
+    }
+
 }

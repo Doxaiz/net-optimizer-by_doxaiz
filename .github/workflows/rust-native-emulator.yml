@@ -66,6 +66,7 @@ jobs:
             bash scripts/run-rust-instrumentation.sh com.doxaiz.netoptimizer.core.net.CustomTargetInstrumentedTest ${{ matrix.page_size }}
             bash scripts/run-rust-instrumentation.sh com.doxaiz.netoptimizer.ui.tools.NetworkConditionsCardTest ${{ matrix.page_size }}
             bash scripts/run-rust-instrumentation.sh com.doxaiz.netoptimizer.ui.tools.SignalMissingGuidanceTest ${{ matrix.page_size }}
+            bash scripts/run-rust-instrumentation.sh com.doxaiz.netoptimizer.ui.tools.KeepAliveControlTest ${{ matrix.page_size }}
             bash scripts/run-rust-instrumentation.sh com.doxaiz.netoptimizer.ui.tools.SignalHistoryCardTest ${{ matrix.page_size }}
             bash scripts/run-rust-instrumentation.sh com.doxaiz.netoptimizer.ui.tools.DnsResultRowsTest ${{ matrix.page_size }}
             bash scripts/run-rust-instrumentation.sh com.doxaiz.netoptimizer.ui.home.HomeDnsDisplayTest ${{ matrix.page_size }}

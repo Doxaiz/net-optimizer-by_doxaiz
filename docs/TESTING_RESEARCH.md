@@ -64,3 +64,5 @@
 
 - [Toward Accurate Network Delay Measurement on Android Phones (2017)](https://ieeexplore.ieee.org/document/8007228/) исследовала на нескольких устройствах Wi-Fi-задержки внутри Android и сетевого стека; результаты зависят от устройства и метода. Это не измерение телефона пользователя и не количественная оценка погрешности мобильной сети. Не следует выдавать TCP-время приложения за точную задержку игрового сервера.
 - [FCC Speed Test App Technical Description (2021)](https://www.fcc.gov/sites/default/files/2021_fcc_speed_test_app_technical_description.pdf) описывает отдельные UDP-пакеты для задержки/потерь и выбор сервера по ICMP/TCP. Наша доля неудачных TCP-подключений не эквивалентна UDP packet loss; результаты методов и конечных точек нельзя напрямую сравнивать.
+
+- [Android: доступность в Jetpack Compose](https://developer.android.com/codelabs/jetpack-compose-accessibility): переключателю нужно доступное название вместе с состоянием, а автоматическая проверка semantics не заменяет ручные TalkBack и Switch Access. Переключатель экспериментального Keep-Alive получил явную метку; проверка реальными службами остаётся открытой.
