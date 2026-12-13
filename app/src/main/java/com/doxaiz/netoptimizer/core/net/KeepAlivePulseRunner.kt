@@ -42,6 +42,7 @@ internal class KeepAlivePulseRunner(maxOutstanding: Int, private val aborts: Bou
                         if (cancelled.get()) return@Runnable
                         val before = interruption()
                         if (before != null) before else {
+                            if (cancelled.get()) return@Runnable
                             bind(owned)
                             if (cancelled.get()) return@Runnable
                             val afterBind = interruption()

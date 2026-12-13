@@ -97,6 +97,29 @@ fun main() = runBlocking {
         }
     }
     println("Blocked close does not block cancellation, and battery change after send is not reported as sent")
+    val guardRunner = KeepAlivePulseRunner(1, BoundedAbortRequests(1))
+    val guardEntered = CountDownLatch(1)
+    val guardRelease = CountDownLatch(1)
+    val binds = AtomicInteger()
+    val guardJob = launch {
+        guardRunner.send(interruption = {
+            guardEntered.countDown(); check(guardRelease.await(15, TimeUnit.SECONDS)); null
+        }, bind = { binds.incrementAndGet() }, send = { error("send after cancellation") })
+    }
+    try {
+        check(withContext(Dispatchers.IO) { guardEntered.await(5, TimeUnit.SECONDS) })
+        withTimeout(2_000) { guardJob.cancelAndJoin() }
+    } finally { guardRelease.countDown() }
+    withTimeout(5_000) {
+        while (true) {
+            val status = guardRunner.send(interruption = { KeepAliveStatus.PAUSED_BATTERY }, bind = { error("bind") }, send = { error("send") })
+            if (status != KeepAliveStatus.BUSY) break
+            delay(10)
+        }
+    }
+    check(binds.get() == 0)
+    println("Cancellation during a blocked safety check starts no later socket bind")
+
 
     val loopRunner = KeepAlivePulseRunner(1, BoundedAbortRequests(1))
     val loopEntered = CountDownLatch(1)

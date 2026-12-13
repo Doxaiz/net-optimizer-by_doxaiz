@@ -50,4 +50,29 @@ class KeepAlivePulseInstrumentedTest {
         }
         assertEquals(0, sends.get())
     }
+
+    @Test fun cancelledSafetyCheckDoesNotStartSocketBind() = runBlocking {
+        val runner = KeepAlivePulseRunner(1, BoundedAbortRequests(1))
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val binds = AtomicInteger()
+        val job = launch {
+            runner.send(interruption = {
+                entered.countDown(); check(release.await(10, TimeUnit.SECONDS)); null
+            }, bind = { binds.incrementAndGet() }, send = { fail("send after cancellation") })
+        }
+        try {
+            assertTrue(withContext(Dispatchers.IO) { entered.await(5, TimeUnit.SECONDS) })
+            withTimeout(2_000) { job.cancelAndJoin() }
+        } finally { release.countDown() }
+        withTimeout(5_000) {
+            while (true) {
+                val status = runner.send(interruption = { KeepAliveStatus.PAUSED_BATTERY }, bind = { fail("bind") }, send = { fail("send") })
+                if (status != KeepAliveStatus.BUSY) break
+                delay(10)
+            }
+        }
+        assertEquals(0, binds.get())
+    }
+
 }
