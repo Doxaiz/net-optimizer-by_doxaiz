@@ -22,6 +22,8 @@ import com.doxaiz.netoptimizer.core.cellular.SignalFreshnessStatus
 import com.doxaiz.netoptimizer.core.cellular.withoutCellData
 import com.doxaiz.netoptimizer.core.dns.DnsBenchmark
 import com.doxaiz.netoptimizer.core.net.CellularNetwork
+import com.doxaiz.netoptimizer.core.net.BoundedNetworkConditions
+import com.doxaiz.netoptimizer.core.net.PingTestOutcome
 import android.os.SystemClock
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -50,6 +52,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 enum class WorkMode(val label: String, val color: Color) {
@@ -58,9 +62,16 @@ enum class WorkMode(val label: String, val color: Color) {
 
 private enum class CheckPhase { IDLE, CONNECTING, TCP, DNS, DONE, ERROR, CANCELLED }
 
+private sealed interface HomeCheckWork {
+    data object NoNetwork : HomeCheckWork
+    data object TrackingUnavailable : HomeCheckWork
+    data class Result(val network: Network, val outcome: HomeCheckOutcome) : HomeCheckWork
+}
+
 @Composable
 fun HomeScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foregroundSinceMs: Long?, nowMs: Long, onOptimize: () -> Unit, onOpenSpeed: () -> Unit, expert: Boolean) {
     val context = LocalContext.current
+    val appContext = context.applicationContext
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     val rawSignal by monitor.state.collectAsState()
@@ -103,9 +114,10 @@ fun HomeScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foreground
         val checkedNetwork = measuredNetwork
         if (foregroundSinceMs != null && checkedNetwork != null && checkPhase == CheckPhase.DONE) {
             while (isActive) {
-                if (CellularNetwork.active(context) != checkedNetwork) {
+                val current = BoundedNetworkConditions.queries.read { CellularNetwork.active(appContext) }
+                if (current != checkedNetwork) {
                     ping = null; jitter = null; dns = null; checkResult = null; checkCompletedAt = null; measuredNetwork = null
-                    errorText = "Сеть изменилась. Повторите проверку."
+                    errorText = "Сеть изменилась или её не удалось проверить. Повторите проверку."
                     checkPhase = CheckPhase.ERROR
                     break
                 }
@@ -127,70 +139,92 @@ fun HomeScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foreground
         ping = null; jitter = null; dns = null; checkResult = null; checkCompletedAt = null; measuredNetwork = null; errorText = ""
         dnsBusy = false
         attemptsDone = 0; attemptsTotal = 6
-        val network = CellularNetwork.active(context)
-        if (network == null) {
-            errorText = "Мобильная сеть недоступна для замера. При VPN проверка не запускается."
-            checkPhase = CheckPhase.ERROR
-            return
-        }
         checkPhase = CheckPhase.CONNECTING
         val includeDns = details
         boostJob = scope.launch {
-            val manager = try { context.getSystemService(ConnectivityManager::class.java) } catch (_: Exception) { null }
-            val guard = SessionNetworkGuard(network)
-            val callback = object : ConnectivityManager.NetworkCallback() {
-                override fun onAvailable(available: Network) { guard.available(available) }
-                override fun onLost(lost: Network) { guard.lost(lost) }
-                override fun onCapabilitiesChanged(current: Network, caps: NetworkCapabilities) {
-                    guard.capabilities(current, CellularNetwork.isDirectCellular(caps))
-                }
-            }
-            var registered = false
             try {
-                if (manager == null) {
-                    errorText = "Не удалось отследить сеть. Попробуйте ещё раз."
-                    checkPhase = CheckPhase.ERROR
-                    return@launch
-                }
-                try {
-                    manager.registerDefaultNetworkCallback(callback)
-                    registered = true
-                } catch (_: Exception) {
-                    errorText = "Не удалось отследить сеть. Попробуйте ещё раз."
-                    checkPhase = CheckPhase.ERROR
-                    return@launch
-                }
-                val target = PingTarget("Яндекс", "yandex.ru", 443, "")
-                val outcome = HomeCheckPlan.run(
-                    sameNetwork = { guard.valid(CellularNetwork.active(context)) },
-                    includeDns = includeDns,
-                    ping = {
-                        PingTester(context).test(target) { completed, total ->
-                            withContext(Dispatchers.Main) {
-                                attemptsDone = completed
-                                attemptsTotal = total
-                                checkPhase = CheckPhase.TCP
-                            }
+                val execution = HomeCheckTasks.runner.run(HomeCheckTasks.TIMEOUT_MS) {
+                    val network = CellularNetwork.active(appContext) ?: return@run HomeCheckWork.NoNetwork
+                    currentCoroutineContext().ensureActive()
+                    val manager = appContext.getSystemService(ConnectivityManager::class.java)
+                        ?: return@run HomeCheckWork.TrackingUnavailable
+                    currentCoroutineContext().ensureActive()
+                    val guard = SessionNetworkGuard(network)
+                    val callback = object : ConnectivityManager.NetworkCallback() {
+                        override fun onAvailable(available: Network) { guard.available(available) }
+                        override fun onLost(lost: Network) { guard.lost(lost) }
+                        override fun onCapabilitiesChanged(current: Network, caps: NetworkCapabilities) {
+                            guard.capabilities(current, CellularNetwork.isDirectCellular(caps))
                         }
-                    },
-                    dns = { DnsBenchmark(context).benchmarkAll() },
-                    onDnsStart = { checkPhase = CheckPhase.DNS }
-                )
-                val effectiveOutcome = if (guard.valid(CellularNetwork.active(context))) outcome else HomeCheckOutcome.NetworkChanged
-                when (effectiveOutcome) {
-                    HomeCheckOutcome.NetworkChanged -> {
-                        errorText = "Сеть изменилась. Повторите проверку."
+                    }
+                    try {
+                        manager.registerDefaultNetworkCallback(callback)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        return@run HomeCheckWork.TrackingUnavailable
+                    }
+                    try {
+                        currentCoroutineContext().ensureActive()
+                        val target = PingTarget("Яндекс", "yandex.ru", 443, "")
+                        val outcome = HomeCheckPlan.run(
+                            sameNetwork = { guard.valid(CellularNetwork.active(appContext)) },
+                            includeDns = includeDns,
+                            ping = {
+                                PingTester(appContext).test(target) { completed, total ->
+                                    withContext(Dispatchers.Main) {
+                                        attemptsDone = completed
+                                        attemptsTotal = total
+                                        checkPhase = CheckPhase.TCP
+                                    }
+                                }
+                            },
+                            dns = { DnsBenchmark(appContext).benchmarkAll() },
+                            onDnsStart = { withContext(Dispatchers.Main) { checkPhase = CheckPhase.DNS } }
+                        )
+                        currentCoroutineContext().ensureActive()
+                        val current = CellularNetwork.active(appContext)
+                        currentCoroutineContext().ensureActive()
+                        val effective = if (guard.valid(current)) outcome else HomeCheckOutcome.NetworkChanged
+                        HomeCheckWork.Result(network, effective)
+                    } finally {
+                        try { manager.unregisterNetworkCallback(callback) } catch (_: Exception) { }
+                    }
+                }
+                when (execution) {
+                    PingTestOutcome.Busy -> {
+                        errorText = "Предыдущая проверка ещё завершается. Подождите или перезапустите приложение."
                         checkPhase = CheckPhase.ERROR
                     }
-                    is HomeCheckOutcome.Completed -> {
-                        measuredNetwork = network
-                        checkResult = effectiveOutcome.ping
-                        ping = effectiveOutcome.ping.avgMs.takeIf { effectiveOutcome.ping.validity() == PingResultValidity.MEASURED }
-                        jitter = effectiveOutcome.ping.jitterMs.takeIf { ping != null && it >= 0 }
-                        dns = effectiveOutcome.dns
-                        dnsBusy = effectiveOutcome.dnsBusy
-                        checkCompletedAt = SystemClock.elapsedRealtime()
-                        checkPhase = CheckPhase.DONE
+                    PingTestOutcome.TimedOut -> {
+                        errorText = "Проверка не завершилась вовремя. Попробуйте позже."
+                        checkPhase = CheckPhase.ERROR
+                    }
+                    is PingTestOutcome.Value -> when (val work = execution.value) {
+                        HomeCheckWork.NoNetwork -> {
+                            errorText = "Мобильная сеть недоступна для замера. При VPN проверка не запускается."
+                            checkPhase = CheckPhase.ERROR
+                        }
+                        HomeCheckWork.TrackingUnavailable -> {
+                            errorText = "Не удалось отследить сеть. Попробуйте ещё раз."
+                            checkPhase = CheckPhase.ERROR
+                        }
+                        is HomeCheckWork.Result -> when (val outcome = work.outcome) {
+                            HomeCheckOutcome.NetworkChanged -> {
+                                errorText = "Сеть изменилась. Повторите проверку."
+                                checkPhase = CheckPhase.ERROR
+                            }
+                            is HomeCheckOutcome.Completed -> {
+                                measuredNetwork = work.network
+                                checkResult = outcome.ping
+                                ping = outcome.ping.avgMs.takeIf { outcome.ping.validity() == PingResultValidity.MEASURED }
+                                jitter = outcome.ping.jitterMs.takeIf { ping != null && it >= 0 }
+                                dns = outcome.dns
+                                dnsBusy = outcome.dnsBusy
+                                checkCompletedAt = SystemClock.elapsedRealtime()
+                                checkPhase = CheckPhase.DONE
+                            }
+                        }
                     }
                 }
             } catch (e: CancellationException) {
@@ -202,7 +236,6 @@ fun HomeScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foreground
                 errorText = "Не удалось выполнить замер. Попробуйте ещё раз."
                 checkPhase = CheckPhase.ERROR
             } finally {
-                if (registered) try { manager?.unregisterNetworkCallback(callback) } catch (_: Exception) { }
                 boostJob = null
             }
         }

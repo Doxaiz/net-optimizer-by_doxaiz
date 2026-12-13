@@ -19,21 +19,27 @@ internal object HomeCheckPlan {
         includeDns: Boolean,
         ping: suspend () -> PingResult,
         dns: suspend () -> List<DnsServer>,
-        onDnsStart: () -> Unit = {}
+        onDnsStart: suspend () -> Unit = {}
     ): HomeCheckOutcome {
-        currentCoroutineContext().ensureActive()
-        if (!sameNetwork()) return HomeCheckOutcome.NetworkChanged
+        val job = currentCoroutineContext()
+        fun networkStillValid(): Boolean {
+            job.ensureActive()
+            val valid = sameNetwork()
+            job.ensureActive()
+            return valid
+        }
+        if (!networkStillValid()) return HomeCheckOutcome.NetworkChanged
         val result = ping()
         currentCoroutineContext().ensureActive()
-        if (!sameNetwork()) return HomeCheckOutcome.NetworkChanged
+        if (!networkStillValid()) return HomeCheckOutcome.NetworkChanged
         var dnsBusy = false
         val best = if (includeDns && result.validity() == PingResultValidity.MEASURED) {
             onDnsStart()
             currentCoroutineContext().ensureActive()
-            if (!sameNetwork()) return HomeCheckOutcome.NetworkChanged
+            if (!networkStillValid()) return HomeCheckOutcome.NetworkChanged
             val answer = dns()
             currentCoroutineContext().ensureActive()
-            if (!sameNetwork()) return HomeCheckOutcome.NetworkChanged
+            if (!networkStillValid()) return HomeCheckOutcome.NetworkChanged
             dnsBusy = answer.any { it.busy }
             if (dnsBusy) null else HomeDnsSummary.from(answer)
         } else null
