@@ -3,6 +3,7 @@ package com.doxaiz.netoptimizer.core.traffic
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -39,4 +40,21 @@ class TrafficQueryLimitInstrumentedTest {
         withTimeout(5_000) { while (!runner.run(onFull = { false }, work = { true })) delay(10) }
         assertFalse(published)
     }
+
+    @Test fun stalledAppListIsBusyRatherThanEmpty() = runBlocking {
+        val loader = ManualTargetsLoader(BoundedTrafficQueries(1), 1_000)
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val pending = async {
+            loader.load { entered.countDown(); check(release.await(10, TimeUnit.SECONDS)); emptyList() }
+        }
+        try {
+            assertTrue(withContext(Dispatchers.IO) { entered.await(5, TimeUnit.SECONDS) })
+            assertEquals(ManualTargetsResult.Busy, withTimeout(3_000) { pending.await() })
+            repeat(100) { assertEquals(ManualTargetsResult.Busy, loader.load { emptyList() }) }
+        } finally { release.countDown() }
+        withTimeout(5_000) { while (loader.load { null } == ManualTargetsResult.Busy) delay(10) }
+        assertEquals(ManualTargetsResult.Ready(emptyList()), loader.load { emptyList() })
+    }
+
 }

@@ -44,7 +44,10 @@ enum class TrafficSummaryStatus { READY, NO_ACCESS, UNAVAILABLE, BUSY }
 data class TrafficSummary(val status: TrafficSummaryStatus, val apps: List<AppTraffic> = emptyList(), val window: TrafficWindow? = null)
 
 class TrafficMonitor(private val context: Context) {
-    companion object { private val summaryQueries = BoundedTrafficQueries(2) }
+    companion object {
+        private val summaryQueries = BoundedTrafficQueries(2)
+        private val manualListLoader = ManualTargetsLoader(BoundedTrafficQueries(2), 30_000L)
+    }
     private val protectedPackages = setOf("com.android.phone", "com.android.systemui", "com.google.android.dialer", "com.samsung.android.dialer")
     private val prefs = context.getSharedPreferences("protected_traffic_apps", Context.MODE_PRIVATE)
 
@@ -223,7 +226,9 @@ class TrafficMonitor(private val context: Context) {
 
     /** User-installed apps available for a manual settings action, independent of usage access.
      * This list is not evidence that an app is active or consuming network traffic. */
-    internal suspend fun manualStopTargets(): List<StopTarget>? = withContext(Dispatchers.IO) {
+    internal suspend fun manualStopTargets(): ManualTargetsResult = manualListLoader.load { readManualStopTargets() }
+
+    private suspend fun readManualStopTargets(): List<StopTarget>? = withContext(Dispatchers.IO) {
         try {
             val pm = context.packageManager
             @Suppress("DEPRECATION")

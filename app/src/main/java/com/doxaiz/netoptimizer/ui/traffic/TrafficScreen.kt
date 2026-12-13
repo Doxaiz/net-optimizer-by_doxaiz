@@ -58,6 +58,7 @@ import com.doxaiz.netoptimizer.core.net.isFresh
 import com.doxaiz.netoptimizer.core.traffic.MobileLoadComparison
 import com.doxaiz.netoptimizer.core.traffic.MobileLoadFailure
 import com.doxaiz.netoptimizer.core.traffic.TrafficMonitor
+import com.doxaiz.netoptimizer.core.traffic.ManualTargetsResult
 import com.doxaiz.netoptimizer.core.traffic.TrafficSummary
 import com.doxaiz.netoptimizer.core.traffic.TrafficSummaryStatus
 import com.doxaiz.netoptimizer.core.traffic.TrafficPeriod
@@ -134,6 +135,11 @@ internal fun TrafficNetworkConditions(snapshot: NetworkConditionSnapshot?, foreg
 }
 
 @Composable
+internal fun ManualAppsBusyMessage() {
+    Text("Предыдущие запросы списка ещё завершаются. Закройте и попробуйте позже или перезапустите приложение.")
+}
+
+@Composable
 internal fun TrafficSummaryBusyMessage() {
     Text("Предыдущие запросы статистики ещё завершаются. Подождите или перезапустите приложение.",
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
@@ -188,6 +194,8 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
     var manualAppQuery by remember { mutableStateOf("") }
     var manualApps by remember { mutableStateOf<List<StopTarget>?>(null) }
     var manualAppsLoading by remember { mutableStateOf(false) }
+    var manualAppsBusy by remember { mutableStateOf(false) }
+    var manualRequestId by remember { mutableLongStateOf(0L) }
     var pendingManualApp by remember { mutableStateOf<StopTarget?>(null) }
     var manualAppCompare by remember { mutableStateOf(false) }
     var awaitingAppSettings by rememberSaveable { mutableStateOf(false) }
@@ -339,11 +347,21 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
         }
     }
     LaunchedEffect(manualPickerOpen) {
+        val requestId = ++manualRequestId
         if (manualPickerOpen) {
             manualApps = null
+            manualAppsBusy = false
             manualAppsLoading = true
-            try { manualApps = monitor.manualStopTargets() } finally { manualAppsLoading = false }
-        }
+            try {
+                val result = monitor.manualStopTargets()
+                if (manualRequestId == requestId) {
+                    manualApps = (result as? ManualTargetsResult.Ready)?.apps
+                    manualAppsBusy = result == ManualTargetsResult.Busy
+                }
+            } finally {
+                if (manualRequestId == requestId) manualAppsLoading = false
+            }
+        } else manualAppsLoading = false
     }
     LaunchedEffect(foreground, shizukuReady) {
         globalDataSaver = if (foreground && shizukuReady) ShizukuManager.globalDataSaverEnabled() else null
@@ -713,6 +731,7 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
                         label = { Text("Поиск приложений") }, modifier = Modifier.fillMaxWidth())
                     when {
                         manualAppsLoading -> LinearProgressIndicator(Modifier.fillMaxWidth())
+                        manualAppsBusy -> ManualAppsBusyMessage()
                         manualApps == null -> Text("Не удалось загрузить список приложений.")
                         found.isEmpty() -> Text("Подходящих приложений нет.")
                         else -> LazyColumn(Modifier.fillMaxWidth().heightIn(max = 300.dp)) {

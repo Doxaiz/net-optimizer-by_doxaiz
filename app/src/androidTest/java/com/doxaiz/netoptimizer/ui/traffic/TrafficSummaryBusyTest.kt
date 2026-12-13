@@ -17,4 +17,10 @@ class TrafficSummaryBusyTest {
         compose.onNodeWithText("Предыдущие запросы статистики ещё завершаются. Подождите или перезапустите приложение.").assertIsDisplayed()
         compose.onNodeWithText("За этот период данных пока нет или Android их ещё не обновил.").assertDoesNotExist()
     }
+    @Test fun busyAppListIsNotDescribedAsEmpty() {
+        compose.setContent { ManualAppsBusyMessage() }
+        compose.onNodeWithText("Предыдущие запросы списка ещё завершаются. Закройте и попробуйте позже или перезапустите приложение.").assertIsDisplayed()
+        compose.onNodeWithText("Подходящих приложений нет.").assertDoesNotExist()
+    }
+
 }
