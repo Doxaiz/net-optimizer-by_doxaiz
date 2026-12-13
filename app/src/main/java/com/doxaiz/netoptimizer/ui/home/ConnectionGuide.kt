@@ -26,32 +26,29 @@ import com.doxaiz.netoptimizer.core.net.CellularNetwork
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
-private data class Readiness(
-    val mobileSelected: Boolean = false,
-    val fineLocation: Boolean = false,
-    val locationEnabled: Boolean? = null
-)
-
-private fun readReadiness(context: Context): Readiness {
+private fun readReadiness(context: Context): ConnectionReadiness {
     val fineLocation = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
     val locationEnabled = try { context.getSystemService(LocationManager::class.java)?.isLocationEnabled } catch (_: Exception) { null }
-    return Readiness(CellularNetwork.active(context) != null, fineLocation, locationEnabled)
+    return ConnectionReadiness(CellularNetwork.active(context) != null, fineLocation, locationEnabled)
 }
 
 /** Never changes phone settings. These checks do not send traffic or validate connectivity. */
 @Composable
 fun ConnectionGuide(hasDisplayableSignal: Boolean) {
     val context = LocalContext.current
+    val appContext = context.applicationContext
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var foreground by remember(lifecycle) { mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) }
-    var readiness by remember { mutableStateOf<Readiness?>(null) }
+    var readiness by remember { mutableStateOf<ConnectionReadiness?>(null) }
+    var readinessChecked by remember { mutableStateOf(false) }
+    var foregroundGeneration by remember(lifecycle) { mutableIntStateOf(0) }
     var expanded by rememberSaveable { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_START -> foreground = true
-                Lifecycle.Event.ON_STOP -> { foreground = false; readiness = null }
+                Lifecycle.Event.ON_STOP -> { foreground = false; foregroundGeneration++; readiness = null; readinessChecked = false }
                 else -> Unit
             }
         }
@@ -60,7 +57,13 @@ fun ConnectionGuide(hasDisplayableSignal: Boolean) {
     }
     LaunchedEffect(foreground) {
         if (foreground) while (isActive) {
-            readiness = readReadiness(context)
+            val generation = foregroundGeneration
+            val snapshot = BoundedConnectionReadiness.queries.read { readReadiness(appContext) }
+            // A stop/start can happen before recomposition cancels the previous effect.
+            if (foreground && generation == foregroundGeneration) {
+                readiness = snapshot
+                readinessChecked = true
+            }
             delay(3_000)
         }
     }
@@ -69,7 +72,7 @@ fun ConnectionGuide(hasDisplayableSignal: Boolean) {
             Text("Что проверить", style = MaterialTheme.typography.titleMedium)
             val current = readiness
             if (current == null) {
-                Text("Проверяем настройки телефона…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(if (readinessChecked) "Не удалось проверить настройки. Повторяем…" else "Проверяем настройки телефона…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else if (!expanded) {
                 val status = when {
                     !current.mobileSelected -> "Мобильная сеть не найдена для замера."
