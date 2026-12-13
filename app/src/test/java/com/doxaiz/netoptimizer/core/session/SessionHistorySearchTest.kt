@@ -25,4 +25,11 @@ class SessionHistorySearchTest {
         assertEquals(0, SessionHistorySearch.hiddenSelectionCount(sessions, sessions, listOf(1, 2, 999)))
         assertEquals(2, SessionHistorySearch.hiddenSelectionCount(sessions, emptyList(), listOf(1, 2)))
     }
+    @Test fun selectionIsOrderedBoundedAndReconciledOnlyAgainstRealHistory() {
+        assertEquals(listOf(2L, 3L), SessionHistorySearch.toggleSelection(listOf(1, 2), 3))
+        assertEquals(listOf(2L), SessionHistorySearch.toggleSelection(listOf(1, 2), 1))
+        assertEquals(listOf(2L, 1L), SessionHistorySearch.reconcileSelection(sessions, listOf(999, 2, 2, 1)))
+        assertEquals(emptyList<Long>(), SessionHistorySearch.reconcileSelection(emptyList(), listOf(1, 2)))
+    }
+
 }

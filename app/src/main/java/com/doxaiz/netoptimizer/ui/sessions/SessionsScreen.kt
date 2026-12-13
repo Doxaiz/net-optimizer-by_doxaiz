@@ -4,7 +4,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.doxaiz.netoptimizer.DoxaizApp
 import com.doxaiz.netoptimizer.core.data.SessionEntity
@@ -71,6 +72,11 @@ fun SessionsScreen(modifier: Modifier = Modifier, controller: SessionController,
     val filteredSessions = remember(sessions, historyQuery) { SessionHistorySearch.filter(sessions, historyQuery) }
     val hiddenSelection = remember(sessions, filteredSessions, selected) {
         SessionHistorySearch.hiddenSelectionCount(sessions, filteredSessions, selected)
+    }
+    // Only reconcile against a successfully loaded snapshot, never against loading/error placeholders.
+    LaunchedEffect(history) {
+        val loaded = history as? HistoryResult.Loaded ?: return@LaunchedEffect
+        selected = SessionHistorySearch.reconcileSelection(loaded.sessions, selected)
     }
     var detailId by remember { mutableStateOf<Long?>(null) }
     var deleteId by remember { mutableStateOf<Long?>(null) }
@@ -201,6 +207,7 @@ fun SessionsScreen(modifier: Modifier = Modifier, controller: SessionController,
         item {
             Text("ИСТОРИЯ · ВЫБЕРИТЕ ДВЕ ДЛЯ СРАВНЕНИЯ", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (sessions.isNotEmpty()) SessionHistorySearchField(historyQuery, filteredSessions.size, hiddenSelection) { historyQuery = it }
+            SessionSelectionControls(selected.size) { selected = emptyList() }
             if (details) OutlinedButton(onClick = {
                 try { pickerPending = true; exportLauncher.launch("doxaiz-sessions.csv") }
                 catch (_: Exception) { pickerPending = false; exportMessage = "Не удалось открыть выбор файла в Android." }
@@ -227,16 +234,10 @@ fun SessionsScreen(modifier: Modifier = Modifier, controller: SessionController,
         }
         items(filteredSessions, key = { it.id }) { s ->
             val isSelected = s.id in selected
-            Card(Modifier.fillMaxWidth().clickable {
+            SessionHistoryItem(s, isSelected) {
                 detailId = s.id
-                selected = if (isSelected) selected - s.id else (selected + s.id).takeLast(2)
+                selected = SessionHistorySearch.toggleSelection(selected, s.id)
                 scope.launch { listState.animateScrollToItem(2) }
-            }, colors = CardDefaults.cardColors(containerColor = if (isSelected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant)) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(s.name + if (s.pinned) " · Закреплено" else "", style = MaterialTheme.typography.titleMedium)
-                    Text("${sessionDate(s.timestamp)} · ${SessionInsights.formatDuration(s.durationSec)} · ${s.operator}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("TCP-задержка: ${ms(s.avgPingMs)} · Неудачные подключения: ${percent(s.lossPercent)}", color = metricColor(SessionInsights.latencyLevel(s.avgPingMs)))
-                }
             }
         }
     }
@@ -262,11 +263,33 @@ fun SessionsScreen(modifier: Modifier = Modifier, controller: SessionController,
     }
 }
 
+/** Selection is exposed as a checkbox state as well as a change of card color. */
+@Composable
+internal fun SessionHistoryItem(session: SessionEntity, selected: Boolean, onClick: () -> Unit) {
+    Card(Modifier.fillMaxWidth().selectable(selected = selected, role = Role.Checkbox, onClick = onClick),
+        colors = CardDefaults.cardColors(containerColor = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(session.name + if (session.pinned) " · Закреплено" else "", style = MaterialTheme.typography.titleMedium)
+            Text("${sessionDate(session.timestamp)} · ${SessionInsights.formatDuration(session.durationSec)} · ${session.operator}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("TCP-задержка: ${ms(session.avgPingMs)} · Неудачные подключения: ${percent(session.lossPercent)}", color = metricColor(SessionInsights.latencyLevel(session.avgPingMs)))
+        }
+    }
+}
+
 /** Text alternative for the same saved successful series drawn in the graph. */
 @Composable
 internal fun SessionHistoryRangeText(range: SessionHistoryRange?) {
     if (range != null) Text("Сохранено серий: ${range.count} · последняя: ${range.latestMs} мс · диапазон: ${range.minimumMs}–${range.maximumMs} мс",
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+/** Clearing applies to all selected records, including those hidden by search. */
+@Composable
+internal fun SessionSelectionControls(count: Int, onClear: () -> Unit) {
+    if (count > 0) {
+        Text("Для сравнения: $count из 2", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        TextButton(onClick = onClear) { Text("Снять выбор") }
+    }
 }
 
 /** Search does not remove selections or limit the CSV export. */

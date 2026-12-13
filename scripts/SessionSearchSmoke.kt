@@ -12,6 +12,9 @@ fun main() {
     check(SessionHistorySearch.filter(sessions, "оператор б") == listOf(sessions[1]))
     val filtered = SessionHistorySearch.filter(sessions, "утро")
     check(SessionHistorySearch.hiddenSelectionCount(sessions, filtered, listOf(1, 2, 1, 999)) == 1)
+    check(SessionHistorySearch.toggleSelection(listOf(1, 2), 3) == listOf(2L, 3L))
+    check(SessionHistorySearch.toggleSelection(listOf(1, 2), 1) == listOf(2L))
+    check(SessionHistorySearch.reconcileSelection(sessions, listOf(999, 2, 2, 1)) == listOf(2L, 1L))
     val huge = List(100_000) { record(it.toLong(), "Сессия $it", "Игра", "A") }
     check(SessionHistorySearch.filter(huge, "Сессия 99999").single().id == 99_999L)
     check(SessionHistorySearch.hiddenSelectionCount(huge, emptyList(), listOf(0, 99_999, -1)) == 2)

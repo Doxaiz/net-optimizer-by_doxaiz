@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -11,6 +13,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.doxaiz.netoptimizer.core.data.SessionEntity
 import com.doxaiz.netoptimizer.core.session.SessionHistoryRange
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -44,4 +47,22 @@ class SessionHistorySearchTest {
         compose.runOnIdle { range.value = SessionHistoryRange(3, 40, 10, 40) }
         compose.onNodeWithText("Сохранено серий: 3 · последняя: 40 мс · диапазон: 10–40 мс").assertIsDisplayed()
     }
+    @Test fun clearSelectionWorksIndependentlyOfSearch() {
+        val count = mutableStateOf(2)
+        compose.setContent { SessionSelectionControls(count.value) { count.value = 0 } }
+        compose.onNodeWithText("Для сравнения: 2 из 2").assertIsDisplayed()
+        compose.onNodeWithText("Снять выбор").performClick()
+        compose.onNodeWithText("Снять выбор").assertDoesNotExist()
+        compose.runOnIdle { assertEquals(0, count.value) }
+    }
+
+    @Test fun selectionStateIsAvailableWithoutRelyingOnColor() {
+        val selected = mutableStateOf(false)
+        val session = SessionEntity(1, "Вечер", 1, "Игра", 10, 30, 40, 0, -1.0, 0, 0, "", "", "Оператор", "", false)
+        compose.setContent { SessionHistoryItem(session, selected.value) { selected.value = !selected.value } }
+        compose.onNodeWithText("Вечер").assertIsNotSelected().performClick()
+        compose.onNodeWithText("Вечер").assertIsSelected().performClick()
+        compose.onNodeWithText("Вечер").assertIsNotSelected()
+    }
+
 }
