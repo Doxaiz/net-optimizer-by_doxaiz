@@ -2,6 +2,10 @@ package com.doxaiz.netoptimizer.core.traffic
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -66,6 +70,25 @@ class MobileCounterQueriesInstrumentedTest {
         } finally { release.countDown() }
         assertTrue(withContext(Dispatchers.IO) { returned.await(10, TimeUnit.SECONDS) })
         withTimeout(10_000) { while (queries.read { 1 } != MobileCounterQueryResult.Value(1)) delay(10) }
+        assertEquals(0, published.get())
+    }
+
+    @Test fun probeMapsUnexpectedFailureAndDropsCancelledResult() = runBlocking {
+        assertEquals(MobileLoadResult.Failure(MobileLoadFailure.COUNTERS_UNAVAILABLE),
+            MobileLoadProbePolicy.run { throw IllegalStateException("vendor error") })
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val published = AtomicInteger()
+        val task = launch {
+            MobileLoadProbePolicy.run {
+                withContext(NonCancellable) { entered.complete(Unit); release.await() }
+                MobileLoadResult.Failure(MobileLoadFailure.NO_MOBILE)
+            }
+            published.incrementAndGet()
+        }
+        entered.await()
+        task.cancel(CancellationException("cancel")); release.complete(Unit)
+        withTimeout(5_000) { task.join() }
         assertEquals(0, published.get())
     }
 

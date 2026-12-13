@@ -44,11 +44,13 @@ import com.doxaiz.netoptimizer.core.traffic.MobileRateObservation
 import com.doxaiz.netoptimizer.core.traffic.MobileRateFreshness
 import com.doxaiz.netoptimizer.core.traffic.MobileRateHistory
 import com.doxaiz.netoptimizer.core.traffic.MobileLoadResult
+import com.doxaiz.netoptimizer.core.traffic.MobileLoadProbePolicy
 import com.doxaiz.netoptimizer.core.traffic.MobileLoadSample
 import com.doxaiz.netoptimizer.core.traffic.MobileLoadComparisonReportBuilder
 import com.doxaiz.netoptimizer.core.net.NetworkConditionLevel
 import com.doxaiz.netoptimizer.core.net.NetworkConditionPolicy
 import com.doxaiz.netoptimizer.core.net.NetworkConditionReader
+import com.doxaiz.netoptimizer.core.net.BoundedNetworkConditions
 import com.doxaiz.netoptimizer.ui.components.DoxaizCard
 import com.doxaiz.netoptimizer.ui.components.SectionHeader
 import com.doxaiz.netoptimizer.ui.components.StatusPill
@@ -168,6 +170,7 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
     var expanded by rememberSaveable { mutableStateOf(false) }
     val details = expert || expanded
     val context = LocalContext.current
+    val appContext = context.applicationContext
     val monitor = remember { TrafficMonitor(context.applicationContext) }
     val appPins = remember { ManualAppPins(context.applicationContext) }
     var pinnedApps by remember(appPins) { mutableStateOf(appPins.packages()) }
@@ -263,7 +266,7 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
         networkSnapshot = null
         if (foreground) {
             while (true) {
-                networkSnapshot = NetworkConditionReader.readSnapshot(context)
+                networkSnapshot = BoundedNetworkConditions.queries.read { NetworkConditionReader.readSnapshot(appContext) }
                 delay(5_000)
             }
         }
@@ -926,13 +929,14 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
                         TextButton(onClick = { loadSequence++; loadJob?.cancel(); loadJob = null; loadMeasuring = false; loadResult = null }) { Text("Отменить замер нагрузки") }
                     } else {
                         OutlinedButton(onClick = {
-                            networkSnapshot = NetworkConditionReader.readSnapshot(context)
+                            // Wait for the periodic post-sample snapshot instead of blocking the UI.
+                            networkSnapshot = null
                             val sequence = ++loadSequence
                             (loadResult as? MobileLoadResult.Success)?.let { previousLoad = it.sample }
                             loadMeasuring = true; loadResult = null
                             loadJob = scope.launch {
                                 try {
-                                    val result = monitor.measureMobileLoad()
+                                    val result = MobileLoadProbePolicy.run { monitor.measureMobileLoad() }
                                     if (sequence == loadSequence) loadResult = result
                                 } finally {
                                     if (sequence == loadSequence) { loadMeasuring = false; loadJob = null }

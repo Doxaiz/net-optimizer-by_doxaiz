@@ -12,6 +12,9 @@ import com.doxaiz.netoptimizer.core.net.SpeedStatus
 import com.doxaiz.netoptimizer.core.net.NetworkConditions
 import com.doxaiz.netoptimizer.core.net.NetworkConditionSnapshot
 import androidx.compose.ui.test.performClick
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -122,6 +125,29 @@ class NetworkConditionsCardTest {
         compose.runOnIdle { assertTrue(refreshed) }
         compose.onNodeWithText("Android не сообщает об ограничениях сети.").assertIsDisplayed()
         compose.onNodeWithText("Условия сети устарели. Обновите данные.").assertDoesNotExist()
+    }
+
+    @Test fun cancelledSlowRefreshCannotOverwriteTheNewerSnapshot() {
+        val refresh = mutableStateOf(0)
+        val release = CompletableDeferred<Unit>()
+        var reads = 0
+        compose.setContent {
+            val state = rememberNetworkConditionState(true, 0, refresh.value) {
+                reads++
+                if (reads == 1) {
+                    withContext(NonCancellable) { release.await() }
+                    NetworkConditionSnapshot(1, usable, 1_000)
+                } else NetworkConditionSnapshot(2, usable, 2_000)
+            }
+            Text("Сеть: ${state.value?.networkHandle ?: 0}")
+        }
+        compose.onNodeWithText("Сеть: 0").assertIsDisplayed()
+        compose.runOnIdle { refresh.value++ }
+        compose.onNodeWithText("Сеть: 2").assertIsDisplayed()
+        compose.runOnIdle { release.complete(Unit) }
+        compose.waitForIdle()
+        compose.onNodeWithText("Сеть: 2").assertIsDisplayed()
+        compose.onNodeWithText("Сеть: 1").assertDoesNotExist()
     }
 
 }

@@ -54,6 +54,7 @@ import com.doxaiz.netoptimizer.core.dns.PrivateDns
 import com.doxaiz.netoptimizer.core.net.KeepAliveEngine
 import com.doxaiz.netoptimizer.core.net.KeepAliveProfile
 import com.doxaiz.netoptimizer.core.net.KeepAliveStatus
+import com.doxaiz.netoptimizer.core.net.BoundedNetworkConditions
 import com.doxaiz.netoptimizer.core.net.LoadedLatency
 import com.doxaiz.netoptimizer.core.net.description
 import com.doxaiz.netoptimizer.core.util.Beeper
@@ -109,6 +110,7 @@ private enum class ToolsSection(val label: String) {
 fun ToolsScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foregroundSinceMs: Long?, nowMs: Long, expert: Boolean, onOpenSettings: () -> Unit,
                 speedRequested: Boolean = false, onSpeedRequestConsumed: () -> Unit = {}) {
     val context = LocalContext.current
+    val appContext = context.applicationContext
     val scope = rememberCoroutineScope()
     val rawSignal by monitor.state.collectAsState()
 
@@ -174,8 +176,9 @@ fun ToolsScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foregroun
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var foreground by remember(lifecycle) { mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) }
     var resumeGeneration by remember(lifecycle) { mutableIntStateOf(0) }
-    var networkSnapshot by rememberNetworkConditionState(foreground && section == ToolsSection.TESTS, resumeGeneration) {
-        NetworkConditionReader.readSnapshot(context)
+    var conditionRefresh by remember { mutableIntStateOf(0) }
+    var networkSnapshot by rememberNetworkConditionState(foreground && section == ToolsSection.TESTS, resumeGeneration, conditionRefresh) {
+        BoundedNetworkConditions.queries.read { NetworkConditionReader.readSnapshot(appContext) }
     }
     var networkConditionClock by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
     LaunchedEffect(foreground, section, networkSnapshot) {
@@ -192,7 +195,10 @@ fun ToolsScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foregroun
         speedCurrentNetwork = null
         if (foreground && section == ToolsSection.TESTS && speed?.status == SpeedStatus.COMPLETED) {
             while (isActive) {
-                speedCurrentNetwork = CellularNetwork.active(context)?.networkHandle
+                // Do not keep an older identity visible while a new system lookup is pending.
+                speedNetworkChecked = false
+                speedCurrentNetwork = null
+                speedCurrentNetwork = BoundedNetworkConditions.queries.read { CellularNetwork.active(appContext)?.networkHandle }
                 speedResultClock = SystemClock.elapsedRealtime()
                 speedNetworkChecked = true
                 delay(5_000)
@@ -421,7 +427,7 @@ fun ToolsScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foregroun
             }
             if (section == ToolsSection.TESTS) item {
                 NetworkConditionsSnapshotCard(networkSnapshot, foreground, maxOf(networkConditionClock, SystemClock.elapsedRealtime())) {
-                    networkSnapshot = NetworkConditionReader.readSnapshot(context)
+                    conditionRefresh++
                 }
             }
             if (section == ToolsSection.DNS) item { PrivateDnsCard() }
@@ -474,7 +480,7 @@ fun ToolsScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foregroun
                                 }
                                 Text("$ageText Это результат прошлого теста, а не текущая скорость.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 if (speedNetworkChecked && SpeedDiagnostics.resultNetwork(result, speedCurrentNetwork) == SpeedResultNetwork.DIFFERENT_OR_UNAVAILABLE) {
-                                    Text("Сеть замера отличается от текущей или недоступна. Для актуальной оценки повторите тест.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text("Сеть замера отличается от текущей или её не удалось проверить. Для актуальной оценки повторите тест.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
                         }
