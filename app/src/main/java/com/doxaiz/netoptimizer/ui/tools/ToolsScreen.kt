@@ -1021,6 +1021,7 @@ private fun openNetworkSettings(context: android.content.Context): Boolean {
 }
 
 private fun probeShortDescription(result: PingResult): String = when (result.status) {
+    PingStatus.BUSY -> "Предыдущие проверки ещё завершаются"
     PingStatus.LOW_BATTERY -> "Пауза: заряд ниже 20% или неизвестен"
     PingStatus.NO_CELLULAR -> "Мобильная сеть недоступна для замера"
     PingStatus.NETWORK_CHANGED -> "Сеть изменилась"
@@ -1044,6 +1045,7 @@ internal fun MeasurementAgeLabel(completedAtMs: Long?, nowMs: Long) {
 @Composable
 private fun PingDetails(result: PingResult) {
     when (result.status) {
+        PingStatus.BUSY -> Text("Предыдущие проверки ещё завершаются. Подождите или перезапустите приложение.", color = MaterialTheme.colorScheme.error)
         PingStatus.LOW_BATTERY -> Text("Заряд ниже 20% или данные батареи недоступны. Замер остановлен.", color = MaterialTheme.colorScheme.error)
         PingStatus.NO_CELLULAR -> Text("Мобильная сеть недоступна для замера. При подключении через VPN тест не запускается.", color = MaterialTheme.colorScheme.error)
         PingStatus.NETWORK_CHANGED -> Text("Сеть изменилась во время замера. Повторите проверку.", color = MaterialTheme.colorScheme.error)

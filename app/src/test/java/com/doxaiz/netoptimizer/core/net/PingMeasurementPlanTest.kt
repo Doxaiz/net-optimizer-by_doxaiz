@@ -135,4 +135,19 @@ class PingMeasurementPlanTest {
             fail("Expected cancellation")
         } catch (_: CancellationException) { }
     }
+    @Test fun capacityExhaustionDoesNotBecomeFailedConnectionsOrPartialResults() = kotlinx.coroutines.runBlocking {
+        var calls = 0
+        var progress = 0
+        val result = PingMeasurementPlan.run(target, 6, { true }, { true }, { "address" }, {
+            if (++calls == 2) throw TcpCapacityException()
+            20
+        }, onProgress = { _, _ -> progress++ })
+        assertEquals(2, calls)
+        assertEquals(1, progress)
+        assertEquals(PingStatus.BUSY, result.status)
+        assertEquals(0, result.attemptsMade)
+        assertEquals(-1, result.avgMs)
+        assertEquals(-1, result.lossPercent)
+        assertNull(result.medianMs)
+    }
 }

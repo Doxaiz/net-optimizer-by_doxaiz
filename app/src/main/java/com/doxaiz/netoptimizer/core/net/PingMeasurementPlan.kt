@@ -27,10 +27,16 @@ internal object PingMeasurementPlan {
         interruption()?.let { return result(target, emptyList(), it) }
         if (address == null) return result(target, emptyList(), PingStatus.RESOLUTION_FAILED)
         var stopped: PingStatus? = null
-        val samples = TcpProbeSequence.run(attempts, beforeAttempt = {
-            stopped = interruption()
-            stopped == null
-        }, connect = { connect(address) }, betweenAttempts = betweenAttempts, onProgress = onProgress)
+        val samples = try {
+            TcpProbeSequence.run(attempts, beforeAttempt = {
+                stopped = interruption()
+                stopped == null
+            }, connect = { connect(address) }, betweenAttempts = betweenAttempts, onProgress = onProgress)
+        } catch (_: TcpCapacityException) {
+            currentCoroutineContext().ensureActive()
+            // Partial samples cannot establish the outcome of the requested series.
+            return result(target, emptyList(), interruption() ?: PingStatus.BUSY)
+        }
         val status = stopped ?: interruption() ?: PingStatus.COMPLETED
         return result(target, samples, status)
     }

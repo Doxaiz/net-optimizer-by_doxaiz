@@ -3,6 +3,7 @@ package com.doxaiz.netoptimizer.core.net
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -67,6 +68,36 @@ fun main() = runBlocking {
     } finally { bindRelease.countDown() }
     check(!withContext(Dispatchers.IO) { waiting.entered.await(300, TimeUnit.MILLISECONDS) })
     check(CancellableTcpAttempt.measure(InetSocketAddress(local, 80), bind = { throw SecurityException() }) == -1)
+    // Two uncooperative vendor calls retain capacity after their callers cancel.
+    val runner = TcpAttemptRunner(2, BoundedAbortRequests(2))
+    val stuck = List(2) { BlockingSocket() }
+    val jobs = stuck.map { fakeSocket -> launch {
+        runner.measure(InetSocketAddress(local, 80), createSocket = { fakeSocket }, bind = {})
+    } }
+    try {
+        for (fakeSocket in stuck) check(withContext(Dispatchers.IO) { fakeSocket.entered.await(5, TimeUnit.SECONDS) })
+        jobs.forEach { withTimeout(2_000) { it.cancelAndJoin() } }
+        repeat(1_000) {
+            try {
+                runner.measure(InetSocketAddress(local, 80), bind = {})
+                error("blocked workers must retain capacity")
+            } catch (_: TcpCapacityException) { }
+        }
+        println("Two cancelled blocked TCP attempts hold capacity across 1,000 new attempts")
+    } finally { stuck.forEach { it.release.countDown() } }
+    // Capacity is released only after the worker and its socket cleanup actually finish.
+    withTimeout(5_000) {
+        while (true) {
+            try {
+                val result = runner.measure(InetSocketAddress(local, 80), createSocket = {
+                    object : Socket() { override fun connect(endpoint: SocketAddress?, timeout: Int) {} }
+                }, bind = {})
+                check(result >= 0)
+                break
+            } catch (_: TcpCapacityException) { delay(10) }
+        }
+    }
+    println("TCP capacity recovers after blocked calls and cleanup finish")
     val attempts = AtomicInteger()
     val progress = AtomicInteger()
     try {

@@ -172,6 +172,10 @@ class SessionController(
                         pause("Сессия приостановлена: не удалось отследить мобильную сеть.")
                         return@launch
                     }
+                    SessionProbeAction.PAUSE_BUSY -> {
+                        pause("Сессия на паузе: предыдущие проверки ещё завершаются. Подождите или перезапустите приложение.")
+                        return@launch
+                    }
                     SessionProbeAction.PAUSE_INVALID -> {
                         pause("Сессия приостановлена: результат замера недостоверен. Попробуйте снова.")
                         return@launch

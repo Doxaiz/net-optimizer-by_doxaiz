@@ -12,6 +12,6 @@ coroutines=${COROUTINES_JAR:-"$kotlin_home/lib/kotlinx-coroutines-core-jvm.jar"}
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 src=app/src/main/java/com/doxaiz/netoptimizer/core/net
-kotlinc -cp "$coroutines" "$src/CancellableTcpAttempt.kt" "$src/TcpProbeSequence.kt" \
+kotlinc -cp "$coroutines" "$src/BoundedAbortRequests.kt" "$src/CancellableTcpAttempt.kt" "$src/TcpProbeSequence.kt" \
     scripts/TcpCancellationSmoke.kt -include-runtime -d "$tmp/tcp-cancellation.jar"
 java -cp "$tmp/tcp-cancellation.jar:$coroutines" com.doxaiz.netoptimizer.core.net.TcpCancellationSmokeKt

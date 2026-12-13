@@ -36,6 +36,7 @@ class SessionProbePolicyTest {
 
     @Test fun existingSafetyStatusesArePreserved() = runBlocking {
         val cases = mapOf(
+            PingStatus.BUSY to SessionProbeAction.PAUSE_BUSY,
             PingStatus.LOW_BATTERY to SessionProbeAction.PAUSE_BATTERY,
             PingStatus.NO_CELLULAR to SessionProbeAction.PAUSE_NETWORK,
             PingStatus.NETWORK_CHANGED to SessionProbeAction.PAUSE_NETWORK,
