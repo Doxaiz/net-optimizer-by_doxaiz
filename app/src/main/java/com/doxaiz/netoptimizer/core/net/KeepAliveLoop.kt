@@ -13,7 +13,7 @@ import kotlinx.coroutines.launch
 import kotlin.coroutines.coroutineContext
 
 /** SENT means the OS accepted the datagram, not that the server received it. */
-enum class KeepAliveStatus { STOPPED, STARTING, SENT, PAUSED_NO_CELLULAR, PAUSED_BATTERY, SEND_FAILED }
+enum class KeepAliveStatus { STOPPED, STARTING, SENT, PAUSED_NO_CELLULAR, PAUSED_BATTERY, SEND_FAILED, BUSY }
 
 internal class KeepAliveLoop(private val pulse: suspend () -> KeepAliveStatus) {
     private val lock = Any()
