@@ -9,7 +9,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
 internal enum class SessionProbeAction {
-    RECORD, RETRY_DNS, PAUSE_BATTERY, PAUSE_NETWORK, PAUSE_NETWORK_CHECK, PAUSE_BUSY, PAUSE_INVALID, PAUSE_ERROR
+    RECORD, RETRY_DNS, PAUSE_BATTERY, PAUSE_NETWORK, PAUSE_NETWORK_CHECK, PAUSE_BUSY, PAUSE_TIMEOUT, PAUSE_INVALID, PAUSE_ERROR
 }
 
 internal data class SessionProbeOutcome(val action: SessionProbeAction, val result: PingResult? = null)
@@ -28,6 +28,7 @@ internal object SessionProbePolicy {
         currentCoroutineContext().ensureActive()
         val action = when (result.status) {
             PingStatus.BUSY -> SessionProbeAction.PAUSE_BUSY
+            PingStatus.TIMED_OUT -> SessionProbeAction.PAUSE_TIMEOUT
             PingStatus.LOW_BATTERY -> SessionProbeAction.PAUSE_BATTERY
             PingStatus.NO_CELLULAR, PingStatus.NETWORK_CHANGED -> SessionProbeAction.PAUSE_NETWORK
             PingStatus.NETWORK_CHECK_UNAVAILABLE -> SessionProbeAction.PAUSE_NETWORK_CHECK

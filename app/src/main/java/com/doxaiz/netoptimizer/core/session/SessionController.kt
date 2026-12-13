@@ -176,6 +176,10 @@ class SessionController(
                         pause("Сессия на паузе: предыдущие проверки ещё завершаются. Подождите или перезапустите приложение.")
                         return@launch
                     }
+                    SessionProbeAction.PAUSE_TIMEOUT -> {
+                        pause("Сессия на паузе: проверка не завершилась вовремя. Попробуйте продолжить позже.")
+                        return@launch
+                    }
                     SessionProbeAction.PAUSE_INVALID -> {
                         pause("Сессия приостановлена: результат замера недостоверен. Попробуйте снова.")
                         return@launch

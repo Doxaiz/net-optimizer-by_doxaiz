@@ -16,10 +16,15 @@ internal object PingMeasurementPlan {
         onProgress: suspend (Int, Int) -> Unit = { _, _ -> }
     ): PingResult {
         require(attempts > 0)
-        fun interruption(): PingStatus? = when {
-            !sameNetwork() -> PingStatus.NETWORK_CHANGED
-            !batteryOk() -> PingStatus.LOW_BATTERY
-            else -> null
+        val job = currentCoroutineContext()
+        fun interruption(): PingStatus? {
+            job.ensureActive()
+            val same = sameNetwork()
+            job.ensureActive()
+            if (!same) return PingStatus.NETWORK_CHANGED
+            val battery = batteryOk()
+            job.ensureActive()
+            return if (!battery) PingStatus.LOW_BATTERY else null
         }
         interruption()?.let { return result(target, emptyList(), it) }
         val address = try {

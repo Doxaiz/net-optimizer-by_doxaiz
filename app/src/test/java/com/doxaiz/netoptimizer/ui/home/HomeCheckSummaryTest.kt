@@ -52,6 +52,7 @@ class HomeCheckSummaryTest {
         assertEquals("Мобильная сеть недоступна", noCellular.headline)
         assertTrue(noCellular.explanation.contains("VPN"))
         assertFalse(noCellular.hasMeasurement)
+        assertEquals("Проверка не завершилась", homeCheckSummary(result(PingStatus.TIMED_OUT)).headline)
         assertEquals("Проверки ещё завершаются", homeCheckSummary(result(PingStatus.BUSY)).headline)
         assertEquals("Адрес не определён", homeCheckSummary(result(PingStatus.RESOLUTION_FAILED)).headline)
         assertEquals("Сеть изменилась", homeCheckSummary(result(PingStatus.NETWORK_CHANGED)).headline)

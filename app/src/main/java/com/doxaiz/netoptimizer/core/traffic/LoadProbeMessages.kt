@@ -9,6 +9,7 @@ internal object LoadProbeMessages {
 
     fun unsuccessful(status: PingStatus, validity: PingResultValidity, repeated: Boolean): String = when (status) {
         PingStatus.BUSY -> BUSY
+        PingStatus.TIMED_OUT -> "Замер не завершился вовремя. Попробуйте позже."
         PingStatus.LOW_BATTERY -> "Замер остановлен: заряд ниже 20% или данные батареи недоступны."
         PingStatus.NO_CELLULAR, PingStatus.NETWORK_CHANGED -> "Мобильная сеть изменилась или недоступна. Начните сравнение заново."
         PingStatus.NETWORK_CHECK_UNAVAILABLE -> "Не удалось отследить мобильную сеть. Попробуйте ещё раз."
