@@ -35,4 +35,10 @@ class HomeDnsDisplayTest {
         compose.onNodeWithText("Нет замера").assertIsDisplayed()
         compose.onNodeWithText("—").assertIsDisplayed()
     }
+    @Test fun busyDnsExplainsWhyNoResultIsAvailable() {
+        compose.setContent { HomeDnsResult(null, busy = true) }
+        compose.onNodeWithText("DNS: предыдущие проверки ещё завершаются.").assertIsDisplayed()
+        compose.onNodeWithText("DNS: результата нет.").assertDoesNotExist()
+    }
+
 }

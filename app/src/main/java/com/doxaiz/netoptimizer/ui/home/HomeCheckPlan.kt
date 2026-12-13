@@ -9,7 +9,7 @@ import kotlinx.coroutines.ensureActive
 
 internal sealed interface HomeCheckOutcome {
     data object NetworkChanged : HomeCheckOutcome
-    data class Completed(val ping: PingResult, val dns: HomeDnsSummary?) : HomeCheckOutcome
+    data class Completed(val ping: PingResult, val dns: HomeDnsSummary?, val dnsBusy: Boolean = false) : HomeCheckOutcome
 }
 
 /** A single sticky network guard must span both the TCP and optional DNS phases. */
@@ -26,6 +26,7 @@ internal object HomeCheckPlan {
         val result = ping()
         currentCoroutineContext().ensureActive()
         if (!sameNetwork()) return HomeCheckOutcome.NetworkChanged
+        var dnsBusy = false
         val best = if (includeDns && result.validity() == PingResultValidity.MEASURED) {
             onDnsStart()
             currentCoroutineContext().ensureActive()
@@ -33,8 +34,9 @@ internal object HomeCheckPlan {
             val answer = dns()
             currentCoroutineContext().ensureActive()
             if (!sameNetwork()) return HomeCheckOutcome.NetworkChanged
-            HomeDnsSummary.from(answer)
+            dnsBusy = answer.any { it.busy }
+            if (dnsBusy) null else HomeDnsSummary.from(answer)
         } else null
-        return HomeCheckOutcome.Completed(result, best)
+        return HomeCheckOutcome.Completed(result, best, dnsBusy)
     }
 }

@@ -106,6 +106,48 @@ fun main() = runBlocking {
         }
     }
     println("Cancelled blocked bind retains DNS capacity across 1,000 calls, then recovers")
+    // Simulate a close implementation which blocks: cancellation must still return.
+    val closeRunner = DnsAttemptRunner(1, BoundedAbortRequests(1))
+    val binding = CountDownLatch(1)
+    val closeEntered = CountDownLatch(1)
+    val allowBind = CountDownLatch(1)
+    val allowClose = CountDownLatch(1)
+    val blockedClose = object : DatagramSocket() {
+        override fun close() {
+            closeEntered.countDown()
+            check(allowClose.await(10, TimeUnit.SECONDS))
+            super.close()
+        }
+    }
+    var closePublished = false
+    val closeJob = launch {
+        closeRunner.measure(InetSocketAddress(local, 53), createSocket = { blockedClose }, bind = {
+            binding.countDown(); check(allowBind.await(10, TimeUnit.SECONDS))
+        })
+        closePublished = true
+    }
+    try {
+        check(withContext(Dispatchers.IO) { binding.await(5, TimeUnit.SECONDS) })
+        withTimeout(2_000) { closeJob.cancelAndJoin() }
+        check(withContext(Dispatchers.IO) { closeEntered.await(5, TimeUnit.SECONDS) })
+        check(!closePublished)
+        repeat(1000) {
+            try { closeRunner.measure(InetSocketAddress(local, 53), bind = {}); error("slot freed too early") }
+            catch (_: DnsCapacityException) { }
+        }
+    } finally {
+        allowClose.countDown()
+        allowBind.countDown()
+    }
+    withTimeout(5_000) {
+        while (true) {
+            try {
+                check(closeRunner.measure(InetSocketAddress(local, 53), bind = { throw SecurityException() }) == -1)
+                break
+            } catch (_: DnsCapacityException) { delay(10) }
+        }
+    }
+    println("Blocked socket close does not block cancellation; capacity stays bounded and recovers")
     check(CancellableDnsAttempt.measure(InetSocketAddress(local, 53), bind = { throw SecurityException() }) == -1)
     println("Bind errors fail closed; no public network used")
 }

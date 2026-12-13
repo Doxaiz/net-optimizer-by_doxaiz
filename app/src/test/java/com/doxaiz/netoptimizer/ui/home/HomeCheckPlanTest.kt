@@ -41,6 +41,12 @@ class HomeCheckPlanTest {
             HomeCheckPlan.run({ true }, true, { ping }, { listOf(invalid) }))
     }
 
+    @Test fun busyDnsDiscardsPartialRankingButKeepsTcp() = runBlocking {
+        val busy = dns.copy(name = "Busy", ms = -1, answered = null, busy = true)
+        assertEquals(HomeCheckOutcome.Completed(ping, null, dnsBusy = true),
+            HomeCheckPlan.run({ true }, true, { ping }, { listOf(dns, busy) }))
+    }
+
     @Test fun networkChangeAndReturnDuringTcpPreventsDnsAndResult() = runBlocking {
         val guard = SessionNetworkGuard("mobile")
         var dnsCalls = 0
