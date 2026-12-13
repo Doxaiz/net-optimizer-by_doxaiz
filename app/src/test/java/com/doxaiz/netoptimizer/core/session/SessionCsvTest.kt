@@ -76,4 +76,26 @@ class SessionCsvTest {
         assertTrue(writer.toString().contains("\"-90\"")) // typed numeric value stays numeric
     }
 
+    @Test fun hugeFieldEscapesQuotesAtChunkBoundariesAndKeepsFormulaMitigation() {
+        val value = " ".repeat(4097) + "=value" + "x".repeat(4090) + "\";\nend"
+        val writer = StringWriter()
+        SessionCsv.write(writer, listOf(session().copy(name = value)))
+        assertTrue(writer.toString().contains("\"'" + value.replace("\"", "\"\"") + "\""))
+    }
+
+    @Test fun cancellationCanInterruptOneHugeFieldAndItsWhitespacePrefix() {
+        for (name in listOf("x".repeat(100_000), " ".repeat(100_000) + "=1")) {
+            var calls = 0
+            val writer = StringWriter()
+            try {
+                SessionCsv.write(writer, listOf(session().copy(name = name))) {
+                    if (++calls == 3) throw java.util.concurrent.CancellationException("cancel")
+                }
+                fail("Expected cancellation")
+            } catch (_: java.util.concurrent.CancellationException) { }
+            assertEquals(3, calls)
+            assertTrue(writer.toString().length < 20_000)
+        }
+    }
+
 }
