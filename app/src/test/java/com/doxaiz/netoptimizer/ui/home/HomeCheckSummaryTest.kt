@@ -18,7 +18,7 @@ class HomeCheckSummaryTest {
         assertTrue(summary.hasMeasurement)
         assertEquals("73 мс", summary.headline)
         assertTrue(summary.explanation.contains("3/6"))
-        assertTrue(summary.explanation.contains("Яндекса"))
+        assertTrue(summary.explanation.contains("Яндекс"))
     }
 
     @Test fun incompleteAndFailedResultsAreNeverPresentedAsMeasured() {

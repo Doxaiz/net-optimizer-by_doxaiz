@@ -4,6 +4,7 @@ import com.doxaiz.netoptimizer.core.session.SessionProbeAction
 import com.doxaiz.netoptimizer.core.session.SessionProbePolicy
 import com.doxaiz.netoptimizer.core.traffic.LoadProbeMessages
 import com.doxaiz.netoptimizer.ui.home.homeCheckSummary
+import com.doxaiz.netoptimizer.ui.home.HomeCheckTarget
 import kotlinx.coroutines.*
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -17,6 +18,17 @@ fun main() = runBlocking {
         try { PingTestRunner.budgetMs(attempts, interval); error("Invalid budget accepted") } catch (_: IllegalArgumentException) { }
     }
     val target = PingTarget("Synthetic", "example.com", 443, "")
+    check(HomeCheckTarget.restore(null) == HomeCheckTarget.YANDEX)
+    check(HomeCheckTarget.restore("unknown") == HomeCheckTarget.YANDEX)
+    check(HomeCheckTarget.restore("TELEGRAM") == HomeCheckTarget.TELEGRAM)
+    check(HomeCheckTarget.entries.map { it.host }.distinct().size == 3)
+    HomeCheckTarget.entries.forEach { choice ->
+        val measured = PingResult(choice.pingTarget(), 50, 0, 0, true, 6, 6, PingStatus.COMPLETED)
+        val summary = homeCheckSummary(measured)
+        check(summary.hasMeasurement && choice.label in summary.explanation && "TCP" in summary.explanation)
+        check("играх может отличаться" in summary.explanation && choice.pingTarget().port == 443)
+        check(choice.label in homeCheckSummary(measured.copy(status = PingStatus.RESOLUTION_FAILED)).explanation)
+    }
     val runner = PingTestRunner(2)
     val entered = CountDownLatch(2)
     val release = CountDownLatch(1)

@@ -32,7 +32,6 @@ import com.doxaiz.netoptimizer.core.session.SessionNetworkGuard
 import com.doxaiz.netoptimizer.core.net.PingResult
 import com.doxaiz.netoptimizer.core.net.PingResultValidity
 import com.doxaiz.netoptimizer.core.net.validity
-import com.doxaiz.netoptimizer.core.net.PingTarget
 import com.doxaiz.netoptimizer.core.net.PingTester
 import com.doxaiz.netoptimizer.core.util.QualityText
 import com.doxaiz.netoptimizer.ui.theme.AccentCyan
@@ -78,6 +77,8 @@ fun HomeScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foreground
     val freshness = SignalFreshness.status(rawSignal.observedAtElapsedMs, rawSignal.modemAtElapsedMs, foregroundSinceMs, maxOf(nowMs, SystemClock.elapsedRealtime()))
     val signal = if (SignalFreshness.canDisplay(freshness)) rawSignal else rawSignal.withoutCellData()
     var expanded by rememberSaveable { mutableStateOf(false) }
+    var targetKey by rememberSaveable { mutableStateOf(HomeCheckTarget.YANDEX.name) }
+    val selectedTarget = HomeCheckTarget.restore(targetKey)
     val details = expert || expanded
     var ping by remember { mutableStateOf<Int?>(null) }
     var jitter by remember { mutableStateOf<Int?>(null) }
@@ -141,6 +142,7 @@ fun HomeScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foreground
         attemptsDone = 0; attemptsTotal = 6
         checkPhase = CheckPhase.CONNECTING
         val includeDns = details
+        val target = selectedTarget.pingTarget()
         boostJob = scope.launch {
             try {
                 val execution = HomeCheckTasks.runner.run(HomeCheckTasks.TIMEOUT_MS) {
@@ -166,7 +168,6 @@ fun HomeScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foreground
                     }
                     try {
                         currentCoroutineContext().ensureActive()
-                        val target = PingTarget("Яндекс", "yandex.ru", 443, "")
                         val outcome = HomeCheckPlan.run(
                             sameNetwork = { guard.valid(CellularNetwork.active(appContext)) },
                             includeDns = includeDns,
@@ -273,8 +274,14 @@ fun HomeScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foreground
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Button(onClick = onOptimize, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = RoundedCornerShape(18.dp)) { Text("Оптимизировать сеть", style = MaterialTheme.typography.titleMedium) }
+                if (details) HomeTargetSelector(selectedTarget, enabled = !busy) { choice ->
+                    targetKey = choice.name
+                    // A previous result belongs to its original destination, not the new choice.
+                    ping = null; jitter = null; dns = null; dnsBusy = false; checkResult = null
+                    checkCompletedAt = null; measuredNetwork = null; errorText = ""; checkPhase = CheckPhase.IDLE
+                }
                 OutlinedButton(onClick = { measure() }, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = RoundedCornerShape(18.dp)) {
-                    Text(if (busy) "Проверяем…" else if (details) "Проверить связь и DNS" else "Проверить связь")
+                    Text(if (busy) "Проверяем…" else if (details) "Проверить связь и DNS" else if (selectedTarget != HomeCheckTarget.YANDEX) "Проверить связь · ${selectedTarget.label}" else "Проверить связь")
                 }
                 OutlinedButton(onClick = onOpenSpeed, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = RoundedCornerShape(18.dp)) {
                     Text("Измерить скорость")

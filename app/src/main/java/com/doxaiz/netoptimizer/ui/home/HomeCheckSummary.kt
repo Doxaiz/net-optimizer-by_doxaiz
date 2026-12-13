@@ -19,12 +19,12 @@ internal fun homeCheckSummary(result: PingResult): HomeCheckSummary = when (resu
     PingStatus.TIMED_OUT -> HomeCheckSummary("Проверка не завершилась", "Истекло время ожидания. Попробуйте позже.", false)
     PingStatus.BUSY -> HomeCheckSummary("Проверки ещё завершаются", "Подождите или перезапустите приложение.", false)
     PingStatus.LOW_BATTERY -> HomeCheckSummary("Проверка приостановлена", "Нужен заряд не ниже 20% и доступные данные батареи.", false)
-    PingStatus.RESOLUTION_FAILED -> HomeCheckSummary("Адрес не определён", "Не удалось определить адрес Яндекса. Проверьте подключение.", false)
+    PingStatus.RESOLUTION_FAILED -> HomeCheckSummary("Адрес не определён", "Не удалось определить адрес сайта «${result.target.name}». Проверьте подключение.", false)
     PingStatus.COMPLETED -> when (result.validity()) {
         PingResultValidity.INVALID ->
             HomeCheckSummary("Нет данных", "Результат проверки недостоверен. Повторите замер.", false)
         PingResultValidity.NO_RESPONSE ->
             HomeCheckSummary("Нет ответа", "Сайт не ответил на TCP-подключения. Попробуйте ещё раз.", false)
-        PingResultValidity.MEASURED -> HomeCheckSummary("${result.avgMs} мс", "До сайта Яндекса на момент замера · ответов ${result.successfulAttempts}/${result.attemptsMade}. В играх может отличаться.", true)
+        PingResultValidity.MEASURED -> HomeCheckSummary("${result.avgMs} мс", "TCP до сайта «${result.target.name}» · ответов ${result.successfulAttempts}/${result.attemptsMade}. В играх может отличаться.", true)
     }
 }
