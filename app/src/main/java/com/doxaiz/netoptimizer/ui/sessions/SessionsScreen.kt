@@ -24,7 +24,7 @@ import com.doxaiz.netoptimizer.DoxaizApp
 import com.doxaiz.netoptimizer.core.data.SessionEntity
 import com.doxaiz.netoptimizer.core.session.MetricLevel
 import com.doxaiz.netoptimizer.core.session.SessionController
-import com.doxaiz.netoptimizer.core.session.SessionCsv
+import com.doxaiz.netoptimizer.core.session.SessionExportWriter
 import com.doxaiz.netoptimizer.core.session.SessionInsights
 import com.doxaiz.netoptimizer.core.session.SessionExportResult
 import com.doxaiz.netoptimizer.core.session.SessionExports
@@ -34,13 +34,12 @@ import com.doxaiz.netoptimizer.core.session.SessionPhase
 import com.doxaiz.netoptimizer.core.util.OnboardingPrefs
 import com.doxaiz.netoptimizer.ui.home.WorkMode
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import java.io.OutputStreamWriter
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -84,6 +83,7 @@ fun SessionsScreen(modifier: Modifier = Modifier, controller: SessionController,
     var confirmDiscard by remember { mutableStateOf(false) }
     var exportMessage by remember { mutableStateOf("") }
     var exporting by remember { mutableStateOf(false) }
+    var exportJob by remember { mutableStateOf<Job?>(null) }
     var pickerPending by rememberSaveable { mutableStateOf(false) }
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
         pickerPending = false
@@ -92,22 +92,12 @@ fun SessionsScreen(modifier: Modifier = Modifier, controller: SessionController,
         } else {
             exporting = true
             exportMessage = ""
-            scope.launch {
+            val task = scope.launch(start = CoroutineStart.UNDISPATCHED) {
                 try {
                     val appContext = context.applicationContext
                     val result = SessionExports.limiter.export {
                         val snapshot = repo.observeAll().first()
-                        if (snapshot.isEmpty()) throw IllegalStateException("No saved sessions")
-                        val jobContext = currentCoroutineContext()
-                        jobContext.ensureActive()
-                        val stream = appContext.contentResolver.openOutputStream(uri, "wt")
-                            ?: throw java.io.IOException("Document is unavailable")
-                        stream.use { output ->
-                            OutputStreamWriter(output, Charsets.UTF_8).buffered().use { writer ->
-                                SessionCsv.write(writer, snapshot) { jobContext.ensureActive() }
-                            }
-                        }
-                        snapshot.size
+                        SessionExportWriter.write(snapshot) { appContext.contentResolver.openOutputStream(uri, "wt") }
                     }
                     exportMessage = when (result) {
                         is SessionExportResult.Saved -> "Сохранён CSV: записей ${result.count}. Проверьте файл в выбранной папке."
@@ -115,13 +105,16 @@ fun SessionsScreen(modifier: Modifier = Modifier, controller: SessionController,
                         SessionExportResult.TimedOut -> "Сохранение не завершилось вовремя. Файл может быть неполным; проверьте его перед повтором."
                     }
                 } catch (e: CancellationException) {
+                    exportMessage = "Сохранение отменено. Файл может быть неполным; проверьте его."
                     throw e
                 } catch (_: Exception) {
                     exportMessage = "Не удалось сохранить CSV. Выбранный файл может быть неполным; попробуйте ещё раз."
                 } finally {
                     exporting = false
+                    exportJob = null
                 }
             }
+            exportJob = task.takeUnless { it.isCompleted }
         }
     }
     val detail = sessions.firstOrNull { it.id == detailId }
@@ -213,13 +206,11 @@ fun SessionsScreen(modifier: Modifier = Modifier, controller: SessionController,
             Text("ИСТОРИЯ · ВЫБЕРИТЕ ДВЕ ДЛЯ СРАВНЕНИЯ", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (sessions.isNotEmpty()) SessionHistorySearchField(historyQuery, filteredSessions.size, hiddenSelection) { historyQuery = it }
             SessionSelectionControls(selected.size) { selected = emptyList() }
-            if (details) OutlinedButton(onClick = {
+            SessionExportControls(details, exporting, sessions.isNotEmpty() && !pickerPending, onExport = {
                 try { pickerPending = true; exportLauncher.launch("doxaiz-sessions.csv") }
                 catch (_: Exception) { pickerPending = false; exportMessage = "Не удалось открыть выбор файла в Android." }
-            }, enabled = sessions.isNotEmpty() && !exporting && !pickerPending, modifier = Modifier.fillMaxWidth()) {
-                Text(if (exporting) "Сохраняем CSV…" else "Экспортировать историю в CSV")
-            }
-            if (details) Text("CSV содержит все сохранённые сессии, независимо от поиска, без черновика: даты, оператора и замеры. Файл не зашифрован и не импортируется обратно. Выберите «Загрузки» вне папки приложения; при выборе облака файл уйдёт в облако. В таблице открывайте данные как текст: защита от формул не универсальна. Не закрывайте экран до завершения.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }, onCancel = { exportJob?.cancel() })
+            if (details) Text("CSV содержит всю историю, не черновик. Файл не зашифрован и не восстанавливается в приложение; при выборе облака он передаётся провайдеру. В таблицах открывайте как текст: защита от формул не универсальна. Не закрывайте экран до завершения.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (state.phase == SessionPhase.RUNNING) Text("При выборе файла активная сессия может перейти на паузу.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (exportMessage.isNotEmpty()) Text(exportMessage, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (operationMessage.isNotEmpty()) Text(operationMessage, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -266,6 +257,15 @@ fun SessionsScreen(modifier: Modifier = Modifier, controller: SessionController,
             }) { Text("Удалить") } },
             dismissButton = { TextButton(onClick = { deleteId = null }) { Text("Отмена") } })
     }
+}
+
+/** Cancellation stops waiting; a document provider may still be finishing a blocked write. */
+@Composable
+internal fun SessionExportControls(details: Boolean, exporting: Boolean, canExport: Boolean, onExport: () -> Unit, onCancel: () -> Unit) {
+    if (details) OutlinedButton(onClick = onExport, enabled = canExport && !exporting, modifier = Modifier.fillMaxWidth()) {
+        Text(if (exporting) "Сохраняем CSV…" else "Экспортировать историю в CSV")
+    }
+    if (exporting) TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) { Text("Отменить сохранение") }
 }
 
 /** Selection is exposed as a checkbox state as well as a change of card color. */

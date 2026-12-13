@@ -65,4 +65,12 @@ class SessionHistorySearchTest {
         compose.onNodeWithText("Вечер").assertIsNotSelected()
     }
 
+    @Test fun exportCanBeCancelledEvenAfterDetailsAreHidden() {
+        val exporting = mutableStateOf(true)
+        compose.setContent { SessionExportControls(details = false, exporting = exporting.value, canExport = true,
+            onExport = { error("Export unavailable") }, onCancel = { exporting.value = false }) }
+        compose.onNodeWithText("Отменить сохранение").assertIsDisplayed().performClick()
+        compose.onNodeWithText("Отменить сохранение").assertDoesNotExist()
+    }
+
 }
