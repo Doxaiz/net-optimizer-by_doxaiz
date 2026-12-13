@@ -7,6 +7,8 @@ import android.net.Uri
 import android.util.Log
 import com.doxaiz.netoptimizer.core.traffic.DataSaverPolicy
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import rikka.shizuku.Shizuku
 import java.util.concurrent.TimeUnit
@@ -21,6 +23,7 @@ import java.util.concurrent.TimeUnit
  * (11.x / 12.x / 13.x) набор статических методов отличается.
  */
 object ShizukuManager {
+    private val statusReads = BoundedShizukuRead(maxOutstanding = 2, timeoutMs = 10_000)
 
     enum class Status(val label: String) {
         NOT_INSTALLED("Shizuku не установлен"),
@@ -78,8 +81,8 @@ object ShizukuManager {
                 if (!waitForRemote(process) || process.exitValue() != 0) {
                     Log.w("NetOptShizuku", "Status command did not complete successfully")
                     null
-                } else DataSaverPolicy.parseGlobal(output.readText()).also {
-                    if (it == null) Log.w("NetOptShizuku", "Status command returned an unrecognized response")
+                } else ShizukuStatusOutput.read(output)?.let(DataSaverPolicy::parseGlobal).also {
+                    if (it == null) Log.w("NetOptShizuku", "Status command returned an unrecognized or oversized response")
                 }
             }
         } catch (error: Exception) {
@@ -153,8 +156,10 @@ object ShizukuManager {
     }
 
     /** Null means Shizuku or the global system status could not be verified. */
-    suspend fun globalDataSaverEnabled(): Boolean? = withContext(Dispatchers.IO) {
-        if (!isReady()) return@withContext null
+    suspend fun globalDataSaverEnabled(): Boolean? = statusReads.read {
+        if (!isReady()) return@read null
+        // A cancelled Binder check may return late; don't start another process afterwards.
+        currentCoroutineContext().ensureActive()
         readGlobalDataSaver()
     }
 
