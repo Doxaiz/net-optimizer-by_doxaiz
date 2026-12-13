@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.doxaiz.netoptimizer.core.net.CellularNetwork
 import com.doxaiz.netoptimizer.core.net.NetworkNameResolution
+import com.doxaiz.netoptimizer.core.net.NameResolutionCapacityException
 import com.doxaiz.netoptimizer.core.net.PingResultValidity
 import com.doxaiz.netoptimizer.core.net.validity
 import com.doxaiz.netoptimizer.core.net.PingTarget
@@ -96,7 +97,7 @@ internal class LoadOptimizationController(private val context: Context, private 
         }
         measurement = scope.launch {
             try {
-                val address = NetworkNameResolution.resolve {
+                val address = NetworkNameResolution.resolveOrThrowWhenBusy {
                     initial.getAllByName(selectedTarget.host).firstOrNull()?.hostAddress
                 }
                 if (!valid(currentGuard, initial)) return@launch
@@ -110,7 +111,7 @@ internal class LoadOptimizationController(private val context: Context, private 
                 if (!valid(currentGuard, initial)) return@launch
                 val sample = result.asLoadSample(traffic)
                 if (result.validity() != PingResultValidity.MEASURED || !LoadComparison.usable(sample)) {
-                    clear("Исходный замер не удался: нужно не менее 4 успешных TCP-подключений из 6, заряд не ниже 20% и стабильная мобильная сеть.")
+                    clear(LoadProbeMessages.unsuccessful(result.status, result.validity(), repeated = false))
                     return@launch
                 }
                 target = pinnedTarget
@@ -118,6 +119,8 @@ internal class LoadOptimizationController(private val context: Context, private 
                 measurement = null
             } catch (e: CancellationException) {
                 throw e
+            } catch (_: NameResolutionCapacityException) {
+                if (valid(currentGuard, initial)) clear(LoadProbeMessages.BUSY)
             } catch (_: Exception) {
                 if (guard === currentGuard) clear("Не удалось выполнить исходный замер. Попробуйте ещё раз.")
             }
@@ -144,7 +147,7 @@ internal class LoadOptimizationController(private val context: Context, private 
                 state = if (result.validity() == PingResultValidity.MEASURED && LoadComparison.usable(sample)) {
                     state.copy(phase = LoadPhase.RESULT, after = sample, message = "")
                 } else {
-                    state.copy(phase = LoadPhase.READY, after = null, message = "Повторный замер не удался: нужно не менее 4 успешных подключений из 6. Проверьте заряд и попробуйте ещё раз.")
+                    state.copy(phase = LoadPhase.READY, after = null, message = LoadProbeMessages.unsuccessful(result.status, result.validity(), repeated = true))
                 }
                 measurement = null
             } catch (e: CancellationException) {
