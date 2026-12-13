@@ -54,4 +54,26 @@ class SessionCsvTest {
         assertEquals(2, checked)
         assertEquals(2, writer.toString().split("\r\n").size - 1)
     }
+    @Test fun fullWidthFormulasAndLeadingControlsArePrefixedWithoutChangingStoredData() {
+        for (prefix in listOf("＝", "＋", "－", "＠", "=", "+", "-", "@")) {
+            for (space in listOf("", " ", "　")) {
+                val name = space + prefix + "1+1;\"x\""
+                val row = session().copy(name = name)
+                val writer = StringWriter()
+                SessionCsv.write(writer, listOf(row))
+                assertTrue("Missing quote for $name", writer.toString().contains("\"'" + name.replace("\"", "\"\"") + "\""))
+                assertEquals(name, row.name)
+            }
+        }
+        for (prefix in listOf("\t", "\r", "\n", " \t", " \r", " \n")) {
+            val writer = StringWriter()
+            SessionCsv.write(writer, listOf(session().copy(name = prefix + "ordinary")))
+            assertTrue(writer.toString().contains("\"'" + prefix + "ordinary\""))
+        }
+        val writer = StringWriter()
+        SessionCsv.write(writer, listOf(session().copy(name = "Обычное название")))
+        assertTrue(writer.toString().contains("\"Обычное название\""))
+        assertTrue(writer.toString().contains("\"-90\"")) // typed numeric value stays numeric
+    }
+
 }

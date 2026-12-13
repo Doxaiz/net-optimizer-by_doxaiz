@@ -197,7 +197,7 @@ fun SessionsScreen(modifier: Modifier = Modifier, controller: SessionController,
             }, enabled = sessions.isNotEmpty() && !exporting && !pickerPending, modifier = Modifier.fillMaxWidth()) {
                 Text(if (exporting) "Сохраняем CSV…" else "Экспортировать историю в CSV")
             }
-            if (details) Text("CSV содержит сохранённые сессии, без черновика: даты, оператора и замеры. Файл не зашифрован и не импортируется обратно. Выберите «Загрузки» вне папки приложения; при выборе облака файл уйдёт в облако. Не закрывайте экран до завершения.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (details) Text("CSV содержит сохранённые сессии, без черновика: даты, оператора и замеры. Файл не зашифрован и не импортируется обратно. Выберите «Загрузки» вне папки приложения; при выборе облака файл уйдёт в облако. В таблице открывайте данные как текст: защита от формул не универсальна. Не закрывайте экран до завершения.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (state.phase == SessionPhase.RUNNING) Text("При выборе файла активная сессия может перейти на паузу.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (exportMessage.isNotEmpty()) Text(exportMessage, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (operationMessage.isNotEmpty()) Text(operationMessage, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)

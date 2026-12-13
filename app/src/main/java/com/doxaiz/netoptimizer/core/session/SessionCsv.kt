@@ -51,8 +51,10 @@ object SessionCsv {
 
     /** Mitigate spreadsheet formula execution, including after leading whitespace/control characters. */
     private fun safeText(value: String): String {
-        val first = value.firstOrNull { !it.isWhitespace() && !it.isISOControl() }
-        return if (first == '=' || first == '+' || first == '-' || first == '@' ||
-            value.firstOrNull()?.let { it == '\t' || it == '\r' || it == '\n' } == true) "'$value" else value
+        val leading = value.takeWhile { it.isWhitespace() || it.isISOControl() }
+        val first = value.drop(leading.length).firstOrNull()
+        val dangerousPrefix = first == '=' || first == '+' || first == '-' || first == '@' ||
+            first == '＝' || first == '＋' || first == '－' || first == '＠'
+        return if (dangerousPrefix || leading.any { it == '\t' || it == '\r' || it == '\n' }) "'$value" else value
     }
 }
