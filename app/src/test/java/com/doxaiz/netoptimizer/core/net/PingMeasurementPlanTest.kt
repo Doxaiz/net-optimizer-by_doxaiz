@@ -112,6 +112,22 @@ class PingMeasurementPlanTest {
         assertEquals(0, result.attemptsMade)
     }
 
+    @Test fun busyResolverNeverLooksLikeAnInvalidAddressOrFailedTcp() = runBlocking {
+        var connects = 0
+        val result = PingMeasurementPlan.run<String>(target, 3, { true }, { true },
+            { throw NameResolutionCapacityException() }, { connects++; 10 })
+        assertEquals(PingStatus.BUSY, result.status)
+        assertEquals(0, connects)
+        assertEquals(0, result.attemptsMade)
+        assertEquals(-1, result.lossPercent)
+        var network = true
+        val changed = PingMeasurementPlan.run<String>(target, 3, { network }, { true }, {
+            network = false
+            throw NameResolutionCapacityException()
+        }, { 10 })
+        assertEquals(PingStatus.NETWORK_CHANGED, changed.status)
+    }
+
     @Test fun cancellationDuringResolutionNeverStartsAConnection() = runBlocking {
         var connects = 0
         try {

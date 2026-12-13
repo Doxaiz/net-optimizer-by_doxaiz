@@ -32,7 +32,13 @@ fun main() = runBlocking {
         var unexpectedLookup = false
         check(resolver.resolve { unexpectedLookup = true; "extra" } == null)
         check(!unexpectedLookup && published.get() == 0)
-        println("Two cancelled callers returned; outstanding lookups stayed within the limit")
+        repeat(1_000) {
+            try {
+                resolver.resolveWithinOrThrowWhenBusy(1_000) { error("must not start") }
+                error("busy resolver appeared available")
+            } catch (_: NameResolutionCapacityException) { }
+        }
+        println("Two cancelled callers returned; 1,000 requests identified as busy without starting lookups")
         firstRelease.countDown()
         val recovered = withTimeout(5_000) {
             var value: String?
@@ -40,6 +46,7 @@ fun main() = runBlocking {
             value
         }
         check(recovered == "ok" && published.get() == 0)
+        check(resolver.resolveWithinOrThrowWhenBusy(1_000) { "ready" } == "ready")
         var failingLookupCalled = false
         check(resolver.resolve<String> { failingLookupCalled = true; throw IllegalStateException() } == null)
         check(failingLookupCalled) { "completed lookup had not released its slot" }

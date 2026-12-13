@@ -1029,7 +1029,7 @@ private fun probeShortDescription(result: PingResult): String = when (result.sta
     PingStatus.NO_CELLULAR -> "Мобильная сеть недоступна для замера"
     PingStatus.NETWORK_CHANGED -> "Сеть изменилась"
     PingStatus.NETWORK_CHECK_UNAVAILABLE -> "Проверка сети недоступна"
-    PingStatus.RESOLUTION_FAILED -> "Адрес не найден"
+    PingStatus.RESOLUTION_FAILED -> "Адрес не определён"
     PingStatus.COMPLETED -> {
         if (result.validity() == PingResultValidity.INVALID) "Нет достоверных данных" else {
             val failed = result.attemptsMade - result.successfulAttempts

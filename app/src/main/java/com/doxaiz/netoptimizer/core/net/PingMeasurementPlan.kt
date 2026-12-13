@@ -22,7 +22,12 @@ internal object PingMeasurementPlan {
             else -> null
         }
         interruption()?.let { return result(target, emptyList(), it) }
-        val address = resolve()
+        val address = try {
+            resolve()
+        } catch (_: NameResolutionCapacityException) {
+            currentCoroutineContext().ensureActive()
+            return result(target, emptyList(), interruption() ?: PingStatus.BUSY)
+        }
         currentCoroutineContext().ensureActive()
         interruption()?.let { return result(target, emptyList(), it) }
         if (address == null) return result(target, emptyList(), PingStatus.RESOLUTION_FAILED)

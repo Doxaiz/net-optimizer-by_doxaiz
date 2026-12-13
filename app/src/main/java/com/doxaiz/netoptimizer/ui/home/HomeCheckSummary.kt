@@ -18,7 +18,7 @@ internal fun homeCheckSummary(result: PingResult): HomeCheckSummary = when (resu
     PingStatus.NETWORK_CHECK_UNAVAILABLE -> HomeCheckSummary("Проверка сети недоступна", "Не удалось отследить мобильное подключение. Попробуйте ещё раз.", false)
     PingStatus.BUSY -> HomeCheckSummary("Проверки ещё завершаются", "Подождите или перезапустите приложение.", false)
     PingStatus.LOW_BATTERY -> HomeCheckSummary("Проверка приостановлена", "Нужен заряд не ниже 20% и доступные данные батареи.", false)
-    PingStatus.RESOLUTION_FAILED -> HomeCheckSummary("Сайт не найден", "Не удалось определить адрес Яндекса. Проверьте подключение.", false)
+    PingStatus.RESOLUTION_FAILED -> HomeCheckSummary("Адрес не определён", "Не удалось определить адрес Яндекса. Проверьте подключение.", false)
     PingStatus.COMPLETED -> when (result.validity()) {
         PingResultValidity.INVALID ->
             HomeCheckSummary("Нет данных", "Результат проверки недостоверен. Повторите замер.", false)

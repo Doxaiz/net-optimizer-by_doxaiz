@@ -40,6 +40,12 @@ class BoundedNameResolutionTest {
             assertFalse(latePublished.get())
             assertNull(resolver.resolve { calledWhileFull.set(true); "unexpected" })
             assertFalse(calledWhileFull.get())
+            repeat(100) {
+                try {
+                    resolver.resolveWithinOrThrowWhenBusy(1_000) { error("unexpected lookup") }
+                    fail("a full resolver must report capacity exhaustion")
+                } catch (_: NameResolutionCapacityException) { }
+            }
         } finally { release.countDown() }
         val recovered = withTimeout(5_000) {
             var value: String?
