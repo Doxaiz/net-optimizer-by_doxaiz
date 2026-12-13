@@ -79,11 +79,13 @@ fun HomeScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foreground
     var expanded by rememberSaveable { mutableStateOf(false) }
     var targetKey by rememberSaveable { mutableStateOf(HomeCheckTarget.YANDEX.name) }
     val selectedTarget = HomeCheckTarget.restore(targetKey)
+    var compareDns by rememberSaveable { mutableStateOf(false) }
     val details = expert || expanded
     var ping by remember { mutableStateOf<Int?>(null) }
     var jitter by remember { mutableStateOf<Int?>(null) }
     var dns by remember { mutableStateOf<HomeDnsSummary?>(null) }
     var dnsBusy by remember { mutableStateOf(false) }
+    var dnsWasRequested by remember { mutableStateOf(false) }
     var checkPhase by remember { mutableStateOf(CheckPhase.IDLE) }
     var attemptsDone by remember { mutableIntStateOf(0) }
     var attemptsTotal by remember { mutableIntStateOf(6) }
@@ -138,10 +140,10 @@ fun HomeScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foreground
     fun measure() {
         if (busy) return
         ping = null; jitter = null; dns = null; checkResult = null; checkCompletedAt = null; measuredNetwork = null; errorText = ""
-        dnsBusy = false
+        dnsBusy = false; dnsWasRequested = false
         attemptsDone = 0; attemptsTotal = 6
         checkPhase = CheckPhase.CONNECTING
-        val includeDns = details
+        val includeDns = details && compareDns
         val target = selectedTarget.pingTarget()
         boostJob = scope.launch {
             try {
@@ -222,6 +224,7 @@ fun HomeScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foreground
                                 jitter = outcome.ping.jitterMs.takeIf { ping != null && it >= 0 }
                                 dns = outcome.dns
                                 dnsBusy = outcome.dnsBusy
+                                dnsWasRequested = includeDns
                                 checkCompletedAt = SystemClock.elapsedRealtime()
                                 checkPhase = CheckPhase.DONE
                             }
@@ -279,9 +282,11 @@ fun HomeScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foreground
                     // A previous result belongs to its original destination, not the new choice.
                     ping = null; jitter = null; dns = null; dnsBusy = false; checkResult = null
                     checkCompletedAt = null; measuredNetwork = null; errorText = ""; checkPhase = CheckPhase.IDLE
+                    dnsWasRequested = false
                 }
+                if (details) HomeDnsOption(compareDns, enabled = !busy) { compareDns = it }
                 OutlinedButton(onClick = { measure() }, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = RoundedCornerShape(18.dp)) {
-                    Text(if (busy) "Проверяем…" else if (details) "Проверить связь и DNS" else if (selectedTarget != HomeCheckTarget.YANDEX) "Проверить связь · ${selectedTarget.label}" else "Проверить связь")
+                    Text(if (busy) "Проверяем…" else if (details && compareDns) "Проверить связь и DNS" else if (selectedTarget != HomeCheckTarget.YANDEX) "Проверить связь · ${selectedTarget.label}" else "Проверить связь")
                 }
                 OutlinedButton(onClick = onOpenSpeed, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = RoundedCornerShape(18.dp)) {
                     Text("Измерить скорость")
@@ -315,7 +320,7 @@ fun HomeScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foreground
                             Text(summary.explanation, style = MaterialTheme.typography.bodySmall)
                             Text(MeasurementAge.label(checkCompletedAt, maxOf(nowMs, SystemClock.elapsedRealtime())),
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            if (details) HomeDnsResult(dns, dnsBusy)
+                            if (details) HomeDnsResult(dns, dnsBusy, dnsWasRequested)
                         }
                     }
                 }
@@ -346,8 +351,8 @@ fun HomeScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foreground
 
 /** These two views share the same validated summary, including ties and missing data. */
 @Composable
-internal fun HomeDnsResult(dns: HomeDnsSummary?, busy: Boolean = false) {
-    Text(if (busy) "DNS: предыдущие проверки ещё завершаются." else dns?.resultLine ?: "DNS: результата нет.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+internal fun HomeDnsResult(dns: HomeDnsSummary?, busy: Boolean = false, requested: Boolean = true) {
+    Text(if (!requested) "DNS: не проверяли." else if (busy) "DNS: предыдущие проверки ещё завершаются." else dns?.resultLine ?: "DNS: результата нет.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable
