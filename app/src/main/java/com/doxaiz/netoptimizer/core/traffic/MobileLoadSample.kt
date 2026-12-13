@@ -44,7 +44,13 @@ internal object MobileLoadWindow {
     }
 }
 
-internal enum class MobileLoadFailure { NO_MOBILE, COUNTERS_UNAVAILABLE, NETWORK_CHANGED, INVALID_SAMPLE }
+internal sealed interface MobileLoadCounterRead {
+    data class Value(val counters: MobileCounters) : MobileLoadCounterRead
+    data object NetworkChanged : MobileLoadCounterRead
+    data object Unavailable : MobileLoadCounterRead
+}
+
+internal enum class MobileLoadFailure { NO_MOBILE, COUNTERS_UNAVAILABLE, COUNTERS_BUSY, NETWORK_CHANGED, INVALID_SAMPLE }
 internal sealed interface MobileLoadResult {
     data class Success(val sample: MobileLoadSample) : MobileLoadResult
     data class Failure(val reason: MobileLoadFailure) : MobileLoadResult

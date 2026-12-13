@@ -46,6 +46,7 @@ data class TrafficSummary(val status: TrafficSummaryStatus, val apps: List<AppTr
 class TrafficMonitor(private val context: Context) {
     companion object {
         private val summaryQueries = BoundedTrafficQueries(2)
+        private val counterQueries = MobileCounterQueries(maxOutstanding = 2, timeoutMs = 3_000)
         private val manualListLoader = ManualTargetsLoader(BoundedTrafficQueries(2), 30_000L)
         private val protectionChecks = BoundedProtectionCheck(BoundedTrafficQueries(2), 5_000L)
     }
@@ -97,16 +98,20 @@ class TrafficMonitor(private val context: Context) {
         try {
             while (true) {
                 val token = continuity.token()
-                val current = MobileCounterRead.read {
-                    val network = CellularNetwork.active(context)
-                    if (network != null) {
-                        val rx = TrafficStats.getMobileRxBytes()
-                        val tx = TrafficStats.getMobileTxBytes()
-                        val now = SystemClock.elapsedRealtime()
-                        if (rx >= 0 && tx >= 0 && CellularNetwork.active(context) == network)
-                            MobileCounters(network.networkHandle, now, rx, tx) else null
-                    } else null
+                val query = counterQueries.read {
+                    MobileCounterRead.read {
+                        val network = CellularNetwork.active(context)
+                        if (network != null) {
+                            val rx = TrafficStats.getMobileRxBytes()
+                            val tx = TrafficStats.getMobileTxBytes()
+                            val now = SystemClock.elapsedRealtime()
+                            if (rx >= 0 && tx >= 0 && CellularNetwork.active(context) == network)
+                                MobileCounters(network.networkHandle, now, rx, tx) else null
+                        } else null
+                    }
                 }
+                // A busy or timed-out call is missing data, never a zero-rate observation.
+                val current = (query as? MobileCounterQueryResult.Value)?.value
                 val rate = continuity.record(current, token)
                 val observation = if (continuity.current(token) && current != null && rate != null)
                     MobileRateObservation(rate, current.elapsedMs) else null
@@ -120,8 +125,12 @@ class TrafficMonitor(private val context: Context) {
 
     /** No probes or permissions beyond network state: reads device-wide mobile counters only. */
     internal suspend fun measureMobileLoad(): MobileLoadResult = withContext(Dispatchers.IO) {
-        val initial = CellularNetwork.active(context)
-            ?: return@withContext MobileLoadResult.Failure(MobileLoadFailure.NO_MOBILE)
+        val initial = when (val query = counterQueries.read { CellularNetwork.active(context) }) {
+            MobileCounterQueryResult.Busy, MobileCounterQueryResult.TimedOut ->
+                return@withContext MobileLoadResult.Failure(MobileLoadFailure.COUNTERS_BUSY)
+            is MobileCounterQueryResult.Value -> query.value
+                ?: return@withContext MobileLoadResult.Failure(MobileLoadFailure.NO_MOBILE)
+        }
         val manager = context.getSystemService(ConnectivityManager::class.java)
             ?: return@withContext MobileLoadResult.Failure(MobileLoadFailure.NETWORK_CHANGED)
         val guard = SessionNetworkGuard(initial)
@@ -142,21 +151,38 @@ class TrafficMonitor(private val context: Context) {
             repeat(MobileLoadWindow.INTERVALS + 1) { index ->
                 if (index > 0) delay(MobileLoadWindow.INTERVAL_MS)
                 currentCoroutineContext().ensureActive()
-                if (!guard.valid(CellularNetwork.active(context)))
-                    return@withContext MobileLoadResult.Failure(MobileLoadFailure.NETWORK_CHANGED)
-                val rx = TrafficStats.getMobileRxBytes()
-                val tx = TrafficStats.getMobileTxBytes()
-                val now = SystemClock.elapsedRealtime()
-                if (rx < 0 || tx < 0)
-                    return@withContext MobileLoadResult.Failure(MobileLoadFailure.COUNTERS_UNAVAILABLE)
-                if (!guard.valid(CellularNetwork.active(context)))
-                    return@withContext MobileLoadResult.Failure(MobileLoadFailure.NETWORK_CHANGED)
-                samples.add(MobileCounters(initial.networkHandle, now, rx, tx))
+                val query = counterQueries.read {
+                    if (!guard.valid(CellularNetwork.active(context))) {
+                        MobileLoadCounterRead.NetworkChanged
+                    } else {
+                        val rx = TrafficStats.getMobileRxBytes()
+                        val tx = TrafficStats.getMobileTxBytes()
+                        val now = SystemClock.elapsedRealtime()
+                        when {
+                            rx < 0 || tx < 0 -> MobileLoadCounterRead.Unavailable
+                            !guard.valid(CellularNetwork.active(context)) -> MobileLoadCounterRead.NetworkChanged
+                            else -> MobileLoadCounterRead.Value(MobileCounters(initial.networkHandle, now, rx, tx))
+                        }
+                    }
+                }
+                when (query) {
+                    MobileCounterQueryResult.Busy, MobileCounterQueryResult.TimedOut ->
+                        return@withContext MobileLoadResult.Failure(MobileLoadFailure.COUNTERS_BUSY)
+                    is MobileCounterQueryResult.Value -> when (val reading = query.value) {
+                        MobileLoadCounterRead.NetworkChanged -> return@withContext MobileLoadResult.Failure(MobileLoadFailure.NETWORK_CHANGED)
+                        MobileLoadCounterRead.Unavailable -> return@withContext MobileLoadResult.Failure(MobileLoadFailure.COUNTERS_UNAVAILABLE)
+                        is MobileLoadCounterRead.Value -> samples.add(reading.counters)
+                    }
+                }
             }
             val sample = MobileLoadWindow.result(samples)
                 ?: return@withContext MobileLoadResult.Failure(MobileLoadFailure.INVALID_SAMPLE)
-            if (!guard.valid(CellularNetwork.active(context)))
-                return@withContext MobileLoadResult.Failure(MobileLoadFailure.NETWORK_CHANGED)
+            when (val finalCheck = counterQueries.read { guard.valid(CellularNetwork.active(context)) }) {
+                MobileCounterQueryResult.Busy, MobileCounterQueryResult.TimedOut ->
+                    return@withContext MobileLoadResult.Failure(MobileLoadFailure.COUNTERS_BUSY)
+                is MobileCounterQueryResult.Value -> if (!finalCheck.value)
+                    return@withContext MobileLoadResult.Failure(MobileLoadFailure.NETWORK_CHANGED)
+            }
             MobileLoadResult.Success(sample)
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e

@@ -954,6 +954,7 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
                         is MobileLoadResult.Failure -> Text(when (result.reason) {
                             MobileLoadFailure.NO_MOBILE -> "Выберите мобильный интернет. При подключении через VPN замер недоступен."
                             MobileLoadFailure.COUNTERS_UNAVAILABLE -> "Android не предоставил мобильные счётчики."
+                            MobileLoadFailure.COUNTERS_BUSY -> "Проверка счётчиков ещё выполняется. Подождите или перезапустите приложение."
                             MobileLoadFailure.NETWORK_CHANGED -> "Сеть изменилась или её нельзя проверить. Повторите замер."
                             MobileLoadFailure.INVALID_SAMPLE -> "Замер прерван или счётчики сброшены. Повторите."
                         }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
