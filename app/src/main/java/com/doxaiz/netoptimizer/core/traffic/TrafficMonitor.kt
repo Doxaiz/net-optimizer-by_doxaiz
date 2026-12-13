@@ -47,6 +47,7 @@ class TrafficMonitor(private val context: Context) {
     companion object {
         private val summaryQueries = BoundedTrafficQueries(2)
         private val manualListLoader = ManualTargetsLoader(BoundedTrafficQueries(2), 30_000L)
+        private val protectionChecks = BoundedProtectionCheck(BoundedTrafficQueries(2), 5_000L)
     }
     private val protectedPackages = setOf("com.android.phone", "com.android.systemui", "com.google.android.dialer", "com.samsung.android.dialer")
     private val prefs = context.getSharedPreferences("protected_traffic_apps", Context.MODE_PRIVATE)
@@ -238,7 +239,7 @@ class TrafficMonitor(private val context: Context) {
                 currentCoroutineContext().ensureActive()
                 if (!info.enabled || info.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0) continue
                 val target = StopTarget(info.uid, info.packageName, try { pm.getApplicationLabel(info).toString() } catch (_: Exception) { info.packageName })
-                if (canStopNow(target)) targets.add(target)
+                if (readCanStopNow(target)) targets.add(target)
             }
             targets.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.label })
         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -247,7 +248,10 @@ class TrafficMonitor(private val context: Context) {
     }
 
     /** Recheck package identity and protection immediately before each user-confirmed stop. */
-    internal suspend fun canStopNow(target: StopTarget): Boolean = withContext(Dispatchers.IO) {
+    internal suspend fun canStopNow(target: StopTarget): Boolean =
+        protectionChecks.allows { readCanStopNow(target) }
+
+    private suspend fun readCanStopNow(target: StopTarget): Boolean = withContext(Dispatchers.IO) {
         try {
             val pm = context.packageManager
             val info = pm.getApplicationInfo(target.packageName, 0)

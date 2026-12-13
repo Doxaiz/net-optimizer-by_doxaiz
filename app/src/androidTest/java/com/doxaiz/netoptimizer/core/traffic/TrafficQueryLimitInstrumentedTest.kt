@@ -57,4 +57,18 @@ class TrafficQueryLimitInstrumentedTest {
         assertEquals(ManualTargetsResult.Ready(emptyList()), loader.load { emptyList() })
     }
 
+
+    @Test fun stalledProtectionCheckFailsClosed() = runBlocking {
+        val checker = BoundedProtectionCheck(BoundedTrafficQueries(1), 1_000)
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val pending = async { checker.allows { entered.countDown(); check(release.await(10, TimeUnit.SECONDS)); true } }
+        try {
+            assertTrue(withContext(Dispatchers.IO) { entered.await(5, TimeUnit.SECONDS) })
+            assertFalse(withTimeout(3_000) { pending.await() })
+            repeat(100) { assertFalse(checker.allows { true }) }
+        } finally { release.countDown() }
+        withTimeout(5_000) { while (!checker.allows { true }) delay(10) }
+    }
+
 }
