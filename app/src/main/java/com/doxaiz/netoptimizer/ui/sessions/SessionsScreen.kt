@@ -26,20 +26,20 @@ import com.doxaiz.netoptimizer.core.session.MetricLevel
 import com.doxaiz.netoptimizer.core.session.SessionController
 import com.doxaiz.netoptimizer.core.session.SessionCsv
 import com.doxaiz.netoptimizer.core.session.SessionInsights
+import com.doxaiz.netoptimizer.core.session.SessionExportResult
+import com.doxaiz.netoptimizer.core.session.SessionExports
 import com.doxaiz.netoptimizer.core.session.SessionHistorySearch
 import com.doxaiz.netoptimizer.core.session.SessionHistoryRange
 import com.doxaiz.netoptimizer.core.session.SessionPhase
 import com.doxaiz.netoptimizer.core.util.OnboardingPrefs
 import com.doxaiz.netoptimizer.ui.home.WorkMode
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.io.OutputStreamWriter
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -94,12 +94,13 @@ fun SessionsScreen(modifier: Modifier = Modifier, controller: SessionController,
             exportMessage = ""
             scope.launch {
                 try {
-                    val count = withContext(Dispatchers.IO) {
+                    val appContext = context.applicationContext
+                    val result = SessionExports.limiter.export {
                         val snapshot = repo.observeAll().first()
                         if (snapshot.isEmpty()) throw IllegalStateException("No saved sessions")
                         val jobContext = currentCoroutineContext()
                         jobContext.ensureActive()
-                        val stream = context.applicationContext.contentResolver.openOutputStream(uri, "wt")
+                        val stream = appContext.contentResolver.openOutputStream(uri, "wt")
                             ?: throw java.io.IOException("Document is unavailable")
                         stream.use { output ->
                             OutputStreamWriter(output, Charsets.UTF_8).buffered().use { writer ->
@@ -108,7 +109,11 @@ fun SessionsScreen(modifier: Modifier = Modifier, controller: SessionController,
                         }
                         snapshot.size
                     }
-                    exportMessage = "Сохранён CSV: записей $count. Проверьте файл в выбранной папке."
+                    exportMessage = when (result) {
+                        is SessionExportResult.Saved -> "Сохранён CSV: записей ${result.count}. Проверьте файл в выбранной папке."
+                        SessionExportResult.Busy -> "Предыдущее сохранение ещё завершается. Выбранный файл может быть пустым. Подождите или перезапустите приложение."
+                        SessionExportResult.TimedOut -> "Сохранение не завершилось вовремя. Файл может быть неполным; проверьте его перед повтором."
+                    }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
