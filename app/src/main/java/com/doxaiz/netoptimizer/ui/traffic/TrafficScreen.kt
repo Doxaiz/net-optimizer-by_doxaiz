@@ -36,6 +36,8 @@ import com.doxaiz.netoptimizer.core.net.CellularNetwork
 import com.doxaiz.netoptimizer.core.traffic.AppTraffic
 import com.doxaiz.netoptimizer.core.traffic.BatchStop
 import com.doxaiz.netoptimizer.core.traffic.StopOutcome
+import com.doxaiz.netoptimizer.core.traffic.StopCommandGuard
+import com.doxaiz.netoptimizer.core.traffic.StopCommandResult
 import com.doxaiz.netoptimizer.core.traffic.StopPolicy
 import com.doxaiz.netoptimizer.core.traffic.StopResult
 import com.doxaiz.netoptimizer.core.traffic.StopTarget
@@ -386,6 +388,8 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
     var summaryRequestId by remember { mutableLongStateOf(0L) }
     LaunchedEffect(monitor, foreground, refresh, period) {
         val requestId = ++summaryRequestId
+        // A confirmed batch refers to the history the user reviewed; stop on any reload.
+        if (stopping) stopJob?.cancel()
         if (foreground) {
             loading = true
             summary = null
@@ -417,9 +421,8 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
     fun stopSelected() {
         if (stopping) return
         val targets = selectedApps.values.mapNotNull { app -> app.packageNames.singleOrNull()?.let { StopTarget(app.uid, it, app.label) } }
-        val initial = CellularNetwork.active(context)
-        if (targets.isEmpty() || initial == null) {
-            notice = "Выберите приложения и подключите мобильный интернет."
+        if (targets.isEmpty()) {
+            notice = "Выберите приложения."
             return
         }
         if (!ShizukuManager.isReady()) {
@@ -431,10 +434,22 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
         stopping = true
         stopJob = scope.launch {
             try {
+                val initial = BoundedNetworkConditions.queries.read { CellularNetwork.active(appContext) }
+                    ?: throw StopHalted("Мобильная сеть недоступна или её не удалось проверить. Команды не отправлены.")
                 BatchStop.run(targets, { monitor.canStopNow(it) }, { target ->
-                    if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) || CellularNetwork.active(context) != initial) throw StopHalted("Мобильная сеть изменилась; оставшиеся команды не отправлены.")
-                    if (!ShizukuManager.isReady()) throw StopHalted("Shizuku недоступен; оставшиеся команды не отправлены.")
-                    ShizukuManager.forceStopApp(target.packageName)
+                    when (StopCommandGuard.run(initial,
+                        foreground = { lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) },
+                        currentNetwork = { BoundedNetworkConditions.queries.read { CellularNetwork.active(appContext) } },
+                        revalidate = { monitor.canStopNow(target) },
+                        shizukuReady = ShizukuManager::isReady,
+                        send = { ShizukuManager.forceStopApp(target.packageName) })) {
+                        StopCommandResult.SENT -> true
+                        StopCommandResult.FAILED -> false
+                        StopCommandResult.BACKGROUND -> throw StopHalted("Приложение свёрнуто; оставшиеся команды не отправлены.")
+                        StopCommandResult.NETWORK_UNKNOWN_OR_CHANGED -> throw StopHalted("Сеть изменилась или её не удалось проверить; оставшиеся команды не отправлены.")
+                        StopCommandResult.PROTECTED_OR_CHANGED -> throw StopHalted("Не пройдена повторная проверка защиты; оставшиеся команды не отправлены.")
+                        StopCommandResult.SHIZUKU_UNAVAILABLE -> throw StopHalted("Shizuku недоступен; оставшиеся команды не отправлены.")
+                    }
                 }, { result ->
                     stopResults = stopResults + result
                     if (result.outcome != StopOutcome.FAILED) selectedApps = selectedApps - result.target.packageName
@@ -847,35 +862,50 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
                     pendingStop = null
                     val pkg = app.packageNames.singleOrNull()
                     if (pkg != null && !isProtected(app) && !stopping) {
-                        val initial = CellularNetwork.active(context)
-                        if (initial == null && ShizukuManager.isReady()) {
-                            notice = "Подключите мобильный интернет для команды или откройте настройки приложения вручную."
-                        } else {
-                            stopping = true
-                            stopJob = scope.launch {
-                                try {
+                        stopping = true
+                        stopJob = scope.launch {
+                            try {
+                                val initial = if (ShizukuManager.isReady())
+                                    BoundedNetworkConditions.queries.read { CellularNetwork.active(appContext) } else null
+                                if (initial == null && ShizukuManager.isReady()) {
+                                    notice = "Мобильная сеть недоступна или её не удалось проверить; команда не отправлена."
+                                } else {
                                     val target = StopTarget(app.uid, pkg, app.label)
                                     val allowed = monitor.canStopNow(target)
                                     currentCoroutineContext().ensureActive()
-                                    when {
-                                        !allowed -> notice = "Не пройдена проверка защиты; команда не отправлена."
-                                        initial != null && CellularNetwork.active(context) != initial -> notice = "Мобильная сеть изменилась; команда не отправлена."
-                                        initial != null && ShizukuManager.isReady() && ShizukuManager.forceStopApp(pkg) -> {
-                                            notice = "Команда остановки принята: ${app.label}. Эффект на сеть не проверен."
-                                            selectedApps = selectedApps - pkg
-                                        }
-                                        else -> {
-                                            currentCoroutineContext().ensureActive()
-                                            notice = if (monitor.openAppSettings(pkg)) "Открыта карточка приложения; при необходимости нажмите «Остановить»." else "Не удалось открыть карточку приложения."
+                                    if (!allowed) {
+                                        notice = "Не пройдена проверка защиты; команда не отправлена."
+                                    } else {
+                                        val result = if (initial == null) StopCommandResult.SHIZUKU_UNAVAILABLE else
+                                            StopCommandGuard.run(initial,
+                                                foreground = { lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) },
+                                                currentNetwork = { BoundedNetworkConditions.queries.read { CellularNetwork.active(appContext) } },
+                                                revalidate = { monitor.canStopNow(target) },
+                                                shizukuReady = ShizukuManager::isReady,
+                                                send = { ShizukuManager.forceStopApp(pkg) })
+                                        when (result) {
+                                            StopCommandResult.SENT -> {
+                                                notice = "Команда остановки принята: ${app.label}. Эффект на сеть не проверен."
+                                                selectedApps = selectedApps - pkg
+                                            }
+                                            StopCommandResult.BACKGROUND -> notice = "Приложение свёрнуто; команда не отправлена."
+                                            StopCommandResult.NETWORK_UNKNOWN_OR_CHANGED -> notice = "Сеть изменилась или её не удалось проверить; команда не отправлена."
+                                            StopCommandResult.PROTECTED_OR_CHANGED -> notice = "Не пройдена повторная проверка защиты; команда не отправлена."
+                                            StopCommandResult.FAILED, StopCommandResult.SHIZUKU_UNAVAILABLE -> {
+                                                currentCoroutineContext().ensureActive()
+                                                notice = if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) "Действие отменено: приложение свёрнуто."
+                                                else if (monitor.openAppSettings(pkg)) "Открыта карточка приложения; при необходимости нажмите «Остановить»."
+                                                else "Не удалось открыть карточку приложения."
+                                            }
                                         }
                                     }
-                                } catch (e: CancellationException) {
-                                    notice = "Действие отменено. Уже запущенная команда могла выполниться."
-                                    throw e
-                                } catch (_: Exception) {
-                                    notice = "Не удалось выполнить действие."
-                                } finally { stopping = false; stopJob = null }
-                            }
+                                }
+                            } catch (e: CancellationException) {
+                                notice = "Действие отменено. Уже запущенная команда могла выполниться."
+                                throw e
+                            } catch (_: Exception) {
+                                notice = "Не удалось выполнить действие."
+                            } finally { stopping = false; stopJob = null }
                         }
                     }
                 }) { Text("Продолжить") }
