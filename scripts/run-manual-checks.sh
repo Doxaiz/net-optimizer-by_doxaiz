@@ -19,6 +19,8 @@ run_scenario() {
         mkdir -p "$log_dir"
         {
             echo "Scenario: $name; exit status: $status"
+            echo '--- Foreground snapshot (not a success condition) ---'
+            python3 scripts/emulator-launch-diagnostics.py || true
             echo '--- Android crash buffer ---'
             timeout --kill-after=5s 15s adb logcat -b crash -d || true
             echo '--- Process death, kill and low-memory events ---'

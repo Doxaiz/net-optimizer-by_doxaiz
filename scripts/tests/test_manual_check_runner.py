@@ -41,6 +41,8 @@ exit 0
         self.assertEqual(124, result.returncode)
         self.assertIn('mobile-load.log', logs)
         self.assertIn('mock emulator event', logs['mobile-load.log'])
+        self.assertIn('Foreground diagnostics after scenario failure', logs['mobile-load.log'])
+        self.assertIn('not a diagnosis or success', logs['mobile-load.log'])
         self.assertIn('not a diagnosis', result.stdout)
 
     def test_timeout_stops_following_checks_and_identifies_scenario(self):
