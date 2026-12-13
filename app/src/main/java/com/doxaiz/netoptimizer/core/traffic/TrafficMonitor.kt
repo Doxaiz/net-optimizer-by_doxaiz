@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.ZoneId
 
 /** One row per UID: shared UIDs are deliberately never attributed to one arbitrary app. */
@@ -39,10 +40,11 @@ data class AppTraffic(
     val totalBytes: Long get() = saturatedAdd(rxBytes, txBytes)
 }
 
-enum class TrafficSummaryStatus { READY, NO_ACCESS, UNAVAILABLE }
+enum class TrafficSummaryStatus { READY, NO_ACCESS, UNAVAILABLE, BUSY }
 data class TrafficSummary(val status: TrafficSummaryStatus, val apps: List<AppTraffic> = emptyList(), val window: TrafficWindow? = null)
 
 class TrafficMonitor(private val context: Context) {
+    companion object { private val summaryQueries = BoundedTrafficQueries(2) }
     private val protectedPackages = setOf("com.android.phone", "com.android.systemui", "com.google.android.dialer", "com.samsung.android.dialer")
     private val prefs = context.getSharedPreferences("protected_traffic_apps", Context.MODE_PRIVATE)
 
@@ -162,7 +164,14 @@ class TrafficMonitor(private val context: Context) {
     }
 
     /** Historical mobile bytes for a calendar period; Android may report with a delay. */
-    suspend fun summary(period: TrafficPeriod): TrafficSummary = withContext(Dispatchers.IO) {
+    suspend fun summary(period: TrafficPeriod): TrafficSummary = withTimeoutOrNull(15_000L) {
+        summaryQueries.run(
+            onFull = { TrafficSummary(TrafficSummaryStatus.BUSY) },
+            work = { readSummary(period) }
+        )
+    } ?: TrafficSummary(TrafficSummaryStatus.BUSY)
+
+    private suspend fun readSummary(period: TrafficPeriod): TrafficSummary = withContext(Dispatchers.IO) {
         if (!hasUsageAccess()) return@withContext TrafficSummary(TrafficSummaryStatus.NO_ACCESS)
         val manager = context.getSystemService(NetworkStatsManager::class.java)
             ?: return@withContext TrafficSummary(TrafficSummaryStatus.UNAVAILABLE)

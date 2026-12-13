@@ -134,6 +134,12 @@ internal fun TrafficNetworkConditions(snapshot: NetworkConditionSnapshot?, foreg
 }
 
 @Composable
+internal fun TrafficSummaryBusyMessage() {
+    Text("Предыдущие запросы статистики ещё завершаются. Подождите или перезапустите приложение.",
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+}
+
+@Composable
 internal fun MobileLoadGuidance(details: Boolean) {
     Text("Пики — средние за интервалы, которые могут различаться, не мгновенная скорость. Это общий мобильный трафик, не скорость тарифа или отдельного приложения.",
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -355,7 +361,9 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
             rateObservation = current
         }
     }
+    var summaryRequestId by remember { mutableLongStateOf(0L) }
     LaunchedEffect(monitor, foreground, refresh, period) {
+        val requestId = ++summaryRequestId
         if (foreground) {
             loading = true
             summary = null
@@ -363,8 +371,13 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
             selectedApps = emptyMap()
             pendingBatch = false
             usageAccessError = false
-            try { summary = monitor.summary(period) } finally { loading = false }
-        }
+            try {
+                val result = monitor.summary(period)
+                if (summaryRequestId == requestId) summary = result
+            } finally {
+                if (summaryRequestId == requestId) loading = false
+            }
+        } else loading = false
     }
 
     val comparisonTarget = remember(comparisonHost, comparisonPort) { ComparisonEndpoint.parse(comparisonHost, comparisonPort) }
@@ -991,6 +1004,7 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
                             OutlinedButton(onClick = { usageAccessError = !monitor.openUsageAccess() }) { Text("Предоставить доступ") }
                             if (usageAccessError) Text("Не удалось открыть настройки. Откройте доступ к истории использования в настройках Android вручную.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                         }
+                        summary?.status == TrafficSummaryStatus.BUSY -> TrafficSummaryBusyMessage()
                         summary?.status == TrafficSummaryStatus.UNAVAILABLE -> Text("Android не предоставил данные. Попробуйте обновить позже.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                         summary?.apps?.isEmpty() == true -> Text("За этот период данных пока нет или Android их ещё не обновил.", style = MaterialTheme.typography.bodySmall)
                     }
