@@ -27,11 +27,14 @@ internal class CellRefreshGate<T>(private val intervalMs: Long = 15_000, private
         return id
     }
 
-    @Synchronized fun complete(id: Long, value: T?) {
+    @Synchronized fun complete(id: Long, value: T?, now: Long) {
         val request = inFlight
         if (request?.id != id) return
         inFlight = null
-        if (active && request.generation == generation && value != null) pending = value
+        // A late callback can arrive after retries stop because all slots are held.
+        // A timeout is not proof that an older modem result is current.
+        val withinDeadline = now >= request.started && now - request.started < timeoutMs
+        if (active && request.generation == generation && withinDeadline && value != null) pending = value
     }
 
     @Synchronized fun take(): T? = pending.also { pending = null }

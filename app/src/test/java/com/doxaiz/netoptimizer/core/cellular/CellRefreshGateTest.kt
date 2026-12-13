@@ -10,7 +10,7 @@ class CellRefreshGateTest {
         gate.start()
         val first = gate.tryStart(0)!!
         assertNull(gate.tryStart(15_000)) // pending request, even after the interval
-        gate.complete(first, "cells")
+        gate.complete(first, "cells", 1_000)
         assertEquals("cells", gate.take())
         assertNull(gate.take())
         assertNull(gate.tryStart(14_999))
@@ -24,11 +24,11 @@ class CellRefreshGateTest {
         gate.stop()
         gate.start()
         assertNull(gate.tryStart(20_000)) // old Android request is still outstanding
-        gate.complete(first, "old")
+        gate.complete(first, "old", 20_000)
         assertNull(gate.take())
         val second = gate.tryStart(20_000)!!
-        gate.complete(first, "late")
-        gate.complete(second, "new")
+        gate.complete(first, "late", 55_000)
+        gate.complete(second, "new", 20_000)
         assertEquals("new", gate.take())
     }
 
@@ -38,9 +38,9 @@ class CellRefreshGateTest {
         val first = gate.tryStart(10_000)!!
         assertNull(gate.tryStart(54_999))
         val second = gate.tryStart(55_000)!!
-        gate.complete(first, "late")
+        gate.complete(first, "late", 55_000)
         assertNull(gate.take())
-        gate.complete(second, "current")
+        gate.complete(second, "current", 55_000)
         assertEquals("current", gate.take())
     }
 
@@ -49,11 +49,24 @@ class CellRefreshGateTest {
         gate.start()
         assertNull(gate.tryStart(-1))
         val id = gate.tryStart(1_000)!!
-        gate.complete(id, null)
+        gate.complete(id, null, 1_000)
         assertNull(gate.take())
         assertNull(gate.tryStart(999))
         assertNotNull(gate.tryStart(16_000))
         gate.stop()
         assertNull(gate.tryStart(100_000))
+    }
+    @Test fun lateOrFutureDatedCallbackIsNotPublishedEvenWithoutRetry() {
+        val gate = CellRefreshGate<String>()
+        gate.start()
+        val first = gate.tryStart(1_000)!!
+        gate.complete(first, "too late", 46_000)
+        assertNull(gate.take())
+        val next = gate.tryStart(46_000)!!
+        gate.complete(next, "invalid clock", 45_999)
+        assertNull(gate.take())
+        val fresh = gate.tryStart(61_000)!!
+        gate.complete(fresh, "fresh", 105_999)
+        assertEquals("fresh", gate.take())
     }
 }

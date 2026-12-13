@@ -78,6 +78,8 @@ class SignalMonitor(private val context: Context) {
     companion object {
         // Shared across monitor instances, including cancelled polls still in vendor code.
         private val pollSlots = BoundedSignalPolls(2)
+        // A timed-out request may still call back; do not create unbounded requests.
+        private val refreshSlots = CellRefreshSlots(2)
     }
 
     @Synchronized fun start(scope: CoroutineScope) {
@@ -121,11 +123,19 @@ class SignalMonitor(private val context: Context) {
     private fun requestRefreshIfAllowed(token: Any) {
         val manager = telephony ?: return
         if (!hasLocationPermission() || (_state.value.battery?.percent ?: -1) < 20) return
-        val id = pollGate.ifCurrent(token) { refreshGate.tryStart(SystemClock.elapsedRealtime()) } ?: return
+        val request = pollGate.ifCurrent(token) {
+            val lease = refreshSlots.tryAcquire() ?: return@ifCurrent null
+            val id = refreshGate.tryStart(SystemClock.elapsedRealtime())
+            if (id == null) {
+                lease.release()
+                null
+            } else id to lease
+        } ?: return
+        val (id, lease) = request
         try {
-            manager.requestCellInfoUpdate(Executor { it.run() }, CellRefreshCallback(refreshGate, id))
+            manager.requestCellInfoUpdate(Executor { it.run() }, CellRefreshCallback(refreshGate, id, lease))
         } catch (_: Exception) {
-            refreshGate.complete(id, null)
+            try { refreshGate.complete(id, null, SystemClock.elapsedRealtime()) } finally { lease.release() }
         }
     }
 
@@ -257,13 +267,14 @@ class SignalMonitor(private val context: Context) {
 /** Does not retain the monitor or Activity; late callbacks are discarded by the gate. */
 private class CellRefreshCallback(
     private val gate: CellRefreshGate<List<CellInfo>>,
-    private val requestId: Long
+    private val requestId: Long,
+    private val lease: CellRefreshSlots.Lease
 ) : TelephonyManager.CellInfoCallback() {
     override fun onCellInfo(cellInfo: MutableList<CellInfo>) {
-        gate.complete(requestId, cellInfo.toList())
+        try { gate.complete(requestId, cellInfo.toList(), SystemClock.elapsedRealtime()) } finally { lease.release() }
     }
 
     override fun onError(errorCode: Int, detail: Throwable?) {
-        gate.complete(requestId, null)
+        try { gate.complete(requestId, null, SystemClock.elapsedRealtime()) } finally { lease.release() }
     }
 }

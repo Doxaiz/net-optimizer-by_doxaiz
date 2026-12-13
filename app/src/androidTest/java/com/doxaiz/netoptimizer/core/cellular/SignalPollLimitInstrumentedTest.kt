@@ -10,6 +10,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertNotNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.concurrent.CountDownLatch
@@ -37,5 +39,29 @@ class SignalPollLimitInstrumentedTest {
         } finally { release.countDown() }
         withTimeout(5_000) { old.join() }
         assertEquals("fresh", withTimeout(5_000) { polls.run { "fresh" } })
+    }
+    @Test fun lateCellCallbacksKeepCapacityBoundedAcrossRestarts() {
+        val slots = CellRefreshSlots(2)
+        val gate = CellRefreshGate<String>()
+        gate.start()
+        val oldLease = slots.tryAcquire()!!
+        val old = gate.tryStart(0)!!
+        gate.stop(); gate.start()
+        val laterLease = slots.tryAcquire()!!
+        val later = gate.tryStart(45_000)!!
+        repeat(100) { assertNull(slots.tryAcquire()) }
+        gate.complete(old, "outdated", 45_000)
+        oldLease.release()
+        assertNull(gate.take())
+        val replacement = slots.tryAcquire()!!
+        oldLease.release()
+        assertNull(slots.tryAcquire())
+        gate.complete(later, "current", 45_000)
+        laterLease.release()
+        assertEquals("current", gate.take())
+        replacement.release()
+        assertNotNull(slots.tryAcquire())
+        assertNotNull(slots.tryAcquire())
+        assertNull(slots.tryAcquire())
     }
 }

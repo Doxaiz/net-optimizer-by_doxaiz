@@ -30,10 +30,10 @@ fun main() {
             refreshes.stop()
             refreshes.start()
             val current = polls.start()
-            refreshes.complete(oldRequest, "stale refresh")
+            refreshes.complete(oldRequest, "stale refresh", 15_000)
             check(refreshes.take() == null)
             val newRequest = polls.ifCurrent(current) { refreshes.tryStart(15_000) }!!
-            refreshes.complete(newRequest, "fresh refresh")
+            refreshes.complete(newRequest, "fresh refresh", 15_000)
             polls.ifCurrent(current) { state.set("fresh") }
             release.countDown()
             worker.join(5_000)
