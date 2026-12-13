@@ -42,6 +42,7 @@ import com.doxaiz.netoptimizer.core.traffic.StopTarget
 import com.doxaiz.netoptimizer.core.traffic.MobileRate
 import com.doxaiz.netoptimizer.core.traffic.MobileRateObservation
 import com.doxaiz.netoptimizer.core.traffic.MobileRateFreshness
+import com.doxaiz.netoptimizer.core.traffic.MobileRateHistory
 import com.doxaiz.netoptimizer.core.traffic.MobileLoadResult
 import com.doxaiz.netoptimizer.core.traffic.MobileLoadSample
 import com.doxaiz.netoptimizer.core.traffic.MobileLoadComparisonReportBuilder
@@ -374,7 +375,7 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
             val preceding = rateObservation
             history = if (!MobileRateFreshness.isFresh(current, now)) emptyList() else {
                 val recent = if (MobileRateFreshness.isFresh(preceding, now)) history else emptyList()
-                (recent + requireNotNull(current).rate).takeLast(30)
+                (recent + requireNotNull(current).rate).takeLast(MobileRateHistory.MAX_SAMPLES)
             }
             rateObservation = current
         }
@@ -962,10 +963,7 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
                         Text("Прошлый: ${previous.durationMs / 1000} с · ↓ ${formatBytes(previous.received)} · ↑ ${formatBytes(previous.sent)}; в среднем ↓ ${formatRate(previous.rxPerSecond)} · ↑ ${formatRate(previous.txPerSecond)}\nНаибольшая средняя за интервал: ↓ ${formatRate(previous.peakReceived.bytesPerSecond)} (${"%.1f".format(previous.peakReceived.durationMs / 1000.0)} с) · ↑ ${formatRate(previous.peakSent.bytesPerSecond)} (${"%.1f".format(previous.peakSent.durationMs / 1000.0)} с)", style = MaterialTheme.typography.bodySmall)
                         Text("Замеры могли проходить в разное время и в разных сетях.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    if (details && rate != null && history.size >= 2) {
-                        TrafficGraph(history)
-                        Text("Приём — голубой · отдача — фиолетовый; последние до 30 снимков", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+                    if (details) MobileRateHistoryChart(history, fresh = rate != null)
                     Text("Проверить историю за выбранный период (не текущую активность):", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     OutlinedButton(onClick = {
                         trafficSort = TrafficSort.RECEIVED
@@ -1292,6 +1290,25 @@ private fun formatRate(bytesPerSecond: Double): String = when {
     bytesPerSecond >= 1_000_000 -> "%.2f МБ/с".format(bytesPerSecond / 1_000_000)
     bytesPerSecond >= 1_000 -> "%.1f КБ/с".format(bytesPerSecond / 1_000)
     else -> "%.0f Б/с".format(bytesPerSecond)
+}
+
+/** Hide both graph and peaks when the latest counter observation becomes stale. */
+@Composable
+internal fun MobileRateHistoryChart(history: List<MobileRate>, fresh: Boolean) {
+    if (!fresh || MobileRateHistory.peaks(history) == null) return
+    TrafficGraph(history.takeLast(MobileRateHistory.MAX_SAMPLES))
+    MobileRateHistorySummary(history)
+    Text("Приём — голубой · отдача — фиолетовый. Пики могут быть в разные интервалы; это не скорость приложения.",
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+/** Text alternative for the graph: two independent maxima of interval averages. */
+@Composable
+internal fun MobileRateHistorySummary(history: List<MobileRate>) {
+    MobileRateHistory.peaks(history)?.let { peaks ->
+        Text("Интервалов: ${peaks.samples} · пики: ↓ ${formatRate(peaks.received)} · ↑ ${formatRate(peaks.sent)}",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
 }
 
 @Composable
