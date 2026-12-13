@@ -16,7 +16,7 @@ object SignalHistory {
     }
 
     fun trim(previous: List<SignalObservation>, nowMs: Long): List<SignalObservation> =
-        previous.filter { it.atMs <= nowMs && nowMs - it.atMs <= WINDOW_MS }.takeLast(MAX_POINTS)
+        previous.filter { it.atMs >= 0 && it.atMs <= nowMs && nowMs - it.atMs <= WINDOW_MS }.takeLast(MAX_POINTS)
 
     /** Describe the latest poll, not the last successful value from an earlier poll. */
     fun latestLabel(points: List<SignalObservation>, nowMs: Long): String? {
@@ -49,7 +49,7 @@ object SignalHistory {
         }.toMap()
 
     fun canConnect(first: SignalObservation, second: SignalObservation): Boolean =
-        first.rsrp != null && second.rsrp != null && first.technology != null &&
-            first.technology == second.technology && second.atMs > first.atMs &&
+        first.rsrp != null && first.rsrp in -160..-30 && second.rsrp != null && second.rsrp in -160..-30 &&
+            first.technology in listOf("4G", "5G") && first.technology == second.technology && second.atMs > first.atMs &&
             second.atMs - first.atMs <= MAX_JOIN_GAP_MS
 }

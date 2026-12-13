@@ -3,6 +3,9 @@ package com.doxaiz.netoptimizer.core.session
 /** Describes stored TCP observations, not ICMP ping or packet loss. */
 enum class MetricLevel { GOOD, CAUTION, POOR, UNKNOWN }
 
+/** Summary of stored successful series, not individual packets or a current speed. */
+data class SessionHistoryRange(val count: Int, val latestMs: Int, val minimumMs: Int, val maximumMs: Int)
+
 object SessionInsights {
     fun latencyLevel(ms: Int): MetricLevel = when {
         ms < 0 -> MetricLevel.UNKNOWN
@@ -36,6 +39,13 @@ object SessionInsights {
         val secs = seconds % 60
         return if (hours > 0) "%d ч %02d мин %02d с".format(hours, minutes, secs)
         else "%d мин %02d с".format(minutes, secs)
+    }
+
+    /** Uses the same bounded valid tail as the graph; missing values stay unknown. */
+    fun historyRange(values: List<Int>): SessionHistoryRange? {
+        val valid = values.takeLast(120).filter { it >= 0 }
+        if (valid.isEmpty()) return null
+        return SessionHistoryRange(valid.size, valid.last(), valid.min(), valid.max())
     }
 
     /** Stored series consists of successful batch averages; it has no timestamps or failed batches. */

@@ -359,9 +359,9 @@ fun ToolsScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foregroun
             if (section == ToolsSection.SIGNAL && details) item {
                 Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
                     Column(Modifier.padding(14.dp)) {
-                        Text("Стабилизация 4G / 5G", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("Тип сети выбирается вручную в настройках телефона: обычно доступны предпочтение 4G или автоматический 5G/4G с резервными сетями. Доступные варианты зависят от устройства и оператора; лучший режим нужно проверить замерами.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("Приложение не переключает режим и не умеет подтвердить работу VoLTE. Режимы только LTE или NR/LTE могут нарушить звонки и SMS; NR only также может отключить интернет. Не меняйте их без проверки и возможности вернуть исходный режим.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                        Text("Режим сети 4G / 5G", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Тип сети выбирается в настройках телефона. Доступные режимы зависят от устройства и оператора; сравните их замерами.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Приложение не переключает сеть и не проверяет VoLTE. Режимы LTE/5G без резервных сетей могут нарушить звонки, SMS или интернет. Запомните исходный режим перед изменением.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                         KeepAliveControl(keepAliveState) {
                             if (it) keepAliveEngine.start(scope, KeepAliveProfile.MAX) else keepAliveEngine.stop()
                         }
@@ -809,44 +809,44 @@ internal fun DnsResultRows(servers: List<DnsServer>, fastest: Set<Int> = DnsRank
 
 @Composable
 internal fun SignalHistoryCard(points: List<SignalObservation>, nowMs: Long) {
-    val valid = points.mapNotNull { it.rsrp }
-    val latestLabel = SignalHistory.latestLabel(points, nowMs)
+    val visible = SignalHistory.trim(points, nowMs)
+    val ranges = SignalHistory.rangesByTechnology(visible)
+    val latestLabel = SignalHistory.latestLabel(visible, nowMs)
     val lineColor = MaterialTheme.colorScheme.primary
     val gridColor = MaterialTheme.colorScheme.outlineVariant
     Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("ДИНАМИКА СИГНАЛА", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (valid.isEmpty()) {
-                Text(if (latestLabel == null) "Ожидаем первый опрос." else "Нет свежих данных LTE или 5G.", style = MaterialTheme.typography.bodyMedium)
+            if (ranges.isEmpty()) {
+                Text(if (latestLabel == null && points.isNotEmpty()) "Данные устарели. Ожидаем опрос." else if (latestLabel == null) "Ожидаем первый опрос." else "Нет свежих данных LTE или 5G.", style = MaterialTheme.typography.bodyMedium)
                 if (latestLabel != null) {
                     Text(latestLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             } else {
-                val ranges = SignalHistory.rangesByTechnology(points)
                 Text("За видимый период: " + ranges.entries.joinToString(" · ") { (technology, range) ->
                     "$technology ${range.first}…${range.last} дБм"
                 }, style = MaterialTheme.typography.titleSmall, color = lineColor)
                 if (latestLabel != null) {
                     Text(latestLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                SignalHistory.latestChange(points, nowMs)?.let { change ->
+                SignalHistory.latestChange(visible, nowMs)?.let { change ->
                     val value = if (change > 0) "+$change" else "$change"
                     Text("Между опросами: $value дБ", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Canvas(Modifier.fillMaxWidth().height(96.dp)) {
-                    val earliest = points.firstOrNull()?.atMs ?: nowMs
+                    val earliest = visible.firstOrNull()?.atMs ?: nowMs
                     val span = (nowMs - earliest).coerceIn(30_000L, SignalHistory.WINDOW_MS).toFloat()
                     fun x(point: SignalObservation) = (size.width * (1f - (nowMs - point.atMs).toFloat() / span)).coerceIn(0f, size.width)
                     fun y(value: Int) = size.height * ((-30f - value) / 130f)
                     drawLine(gridColor, Offset(0f, 0f), Offset(size.width, 0f), 1f)
                     drawLine(gridColor, Offset(0f, size.height), Offset(size.width, size.height), 1f)
-                    points.zipWithNext().forEach { (first, second) ->
+                    visible.zipWithNext().forEach { (first, second) ->
                         if (SignalHistory.canConnect(first, second)) {
                             drawLine(lineColor, Offset(x(first), y(first.rsrp!!)), Offset(x(second), y(second.rsrp!!)), 3f)
                         }
                     }
-                    points.forEach { point ->
-                        point.rsrp?.let { drawCircle(lineColor, radius = 3f, center = Offset(x(point), y(it))) }
+                    visible.forEach { point ->
+                        point.rsrp?.takeIf { it in -160..-30 && point.technology in listOf("4G", "5G") }?.let { drawCircle(lineColor, radius = 3f, center = Offset(x(point), y(it))) }
                     }
                 }
                 Text("Прошлое ← → сейчас · сверху −30, снизу −160 дБм. Разрывы — нет данных, большой перерыв или смена 4G/5G. Сота или SIM могли меняться.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

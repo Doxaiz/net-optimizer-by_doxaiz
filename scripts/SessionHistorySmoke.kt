@@ -18,5 +18,9 @@ fun main() {
         val expected = input.split(',').mapNotNull { it.trim().toIntOrNull()?.takeIf { n -> n >= 0 } }.takeLast(120)
         check(SessionInsights.historyValues(input) == expected)
     }
+    check(SessionInsights.historyRange(emptyList()) == null)
+    val range = SessionInsights.historyRange((0..130).toList())!!
+    check(range.count == 120 && range.latestMs == 130 && range.minimumMs == 11 && range.maximumMs == 130)
+    check(SessionInsights.historyRange(listOf(Int.MAX_VALUE, -1, 0))?.maximumMs == Int.MAX_VALUE)
     println("Session history: bounded tail of 100,000 values; 300 randomized legacy cases match")
 }

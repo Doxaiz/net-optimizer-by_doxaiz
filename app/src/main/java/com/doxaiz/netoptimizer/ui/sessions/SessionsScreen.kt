@@ -25,6 +25,8 @@ import com.doxaiz.netoptimizer.core.session.MetricLevel
 import com.doxaiz.netoptimizer.core.session.SessionController
 import com.doxaiz.netoptimizer.core.session.SessionCsv
 import com.doxaiz.netoptimizer.core.session.SessionInsights
+import com.doxaiz.netoptimizer.core.session.SessionHistorySearch
+import com.doxaiz.netoptimizer.core.session.SessionHistoryRange
 import com.doxaiz.netoptimizer.core.session.SessionPhase
 import com.doxaiz.netoptimizer.core.util.OnboardingPrefs
 import com.doxaiz.netoptimizer.ui.home.WorkMode
@@ -65,6 +67,11 @@ fun SessionsScreen(modifier: Modifier = Modifier, controller: SessionController,
     val listState = rememberLazyListState()
     val state = controller.state
     var selected by remember { mutableStateOf<List<Long>>(emptyList()) }
+    var historyQuery by rememberSaveable { mutableStateOf("") }
+    val filteredSessions = remember(sessions, historyQuery) { SessionHistorySearch.filter(sessions, historyQuery) }
+    val hiddenSelection = remember(sessions, filteredSessions, selected) {
+        SessionHistorySearch.hiddenSelectionCount(sessions, filteredSessions, selected)
+    }
     var detailId by remember { mutableStateOf<Long?>(null) }
     var deleteId by remember { mutableStateOf<Long?>(null) }
     var operationMessage by remember { mutableStateOf("") }
@@ -174,7 +181,9 @@ fun SessionsScreen(modifier: Modifier = Modifier, controller: SessionController,
                     val signal = if (detail.avgRsrp in -160..-30) "${detail.avgRsrp} дБм" else "нет данных"
                     Text("При сохранении: ${detail.operator} · сигнал $signal · диапазон ${detail.band}. Последний опрос, не средний сигнал; данные могут устареть и относиться к разным SIM.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text("ГРАФИК TCP-ЗАДЕРЖКИ", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                    PingGraph(SessionInsights.historyValues(detail.pingHistory))
+                    val graphValues = remember(detail.pingHistory) { SessionInsights.historyValues(detail.pingHistory) }
+                    SessionHistoryRangeText(SessionInsights.historyRange(graphValues))
+                    PingGraph(graphValues)
                     Text("До 120 успешных серий: точка — среднее подключений. Неудачные серии и паузы не показаны.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = {
@@ -191,13 +200,14 @@ fun SessionsScreen(modifier: Modifier = Modifier, controller: SessionController,
         }
         item {
             Text("ИСТОРИЯ · ВЫБЕРИТЕ ДВЕ ДЛЯ СРАВНЕНИЯ", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (sessions.isNotEmpty()) SessionHistorySearchField(historyQuery, filteredSessions.size, hiddenSelection) { historyQuery = it }
             if (details) OutlinedButton(onClick = {
                 try { pickerPending = true; exportLauncher.launch("doxaiz-sessions.csv") }
                 catch (_: Exception) { pickerPending = false; exportMessage = "Не удалось открыть выбор файла в Android." }
             }, enabled = sessions.isNotEmpty() && !exporting && !pickerPending, modifier = Modifier.fillMaxWidth()) {
                 Text(if (exporting) "Сохраняем CSV…" else "Экспортировать историю в CSV")
             }
-            if (details) Text("CSV содержит сохранённые сессии, без черновика: даты, оператора и замеры. Файл не зашифрован и не импортируется обратно. Выберите «Загрузки» вне папки приложения; при выборе облака файл уйдёт в облако. В таблице открывайте данные как текст: защита от формул не универсальна. Не закрывайте экран до завершения.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (details) Text("CSV содержит все сохранённые сессии, независимо от поиска, без черновика: даты, оператора и замеры. Файл не зашифрован и не импортируется обратно. Выберите «Загрузки» вне папки приложения; при выборе облака файл уйдёт в облако. В таблице открывайте данные как текст: защита от формул не универсальна. Не закрывайте экран до завершения.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (state.phase == SessionPhase.RUNNING) Text("При выборе файла активная сессия может перейти на паузу.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (exportMessage.isNotEmpty()) Text(exportMessage, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (operationMessage.isNotEmpty()) Text(operationMessage, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -212,7 +222,10 @@ fun SessionsScreen(modifier: Modifier = Modifier, controller: SessionController,
             }
             is HistoryResult.Loaded -> if (sessions.isEmpty()) item { Text("Сохранённых сессий пока нет.", style = MaterialTheme.typography.bodyMedium) }
         }
-        items(sessions, key = { it.id }) { s ->
+        if (sessions.isNotEmpty() && filteredSessions.isEmpty() && historyQuery.isNotBlank()) item {
+            Text("По запросу сессий не найдено.", style = MaterialTheme.typography.bodyMedium)
+        }
+        items(filteredSessions, key = { it.id }) { s ->
             val isSelected = s.id in selected
             Card(Modifier.fillMaxWidth().clickable {
                 detailId = s.id
@@ -246,6 +259,25 @@ fun SessionsScreen(modifier: Modifier = Modifier, controller: SessionController,
                 }
             }) { Text("Удалить") } },
             dismissButton = { TextButton(onClick = { deleteId = null }) { Text("Отмена") } })
+    }
+}
+
+/** Text alternative for the same saved successful series drawn in the graph. */
+@Composable
+internal fun SessionHistoryRangeText(range: SessionHistoryRange?) {
+    if (range != null) Text("Сохранено серий: ${range.count} · последняя: ${range.latestMs} мс · диапазон: ${range.minimumMs}–${range.maximumMs} мс",
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+/** Search does not remove selections or limit the CSV export. */
+@Composable
+internal fun SessionHistorySearchField(query: String, count: Int, hiddenSelection: Int, onQueryChange: (String) -> Unit) {
+    OutlinedTextField(value = query, onValueChange = onQueryChange, singleLine = true,
+        label = { Text("Найти сессию") }, modifier = Modifier.fillMaxWidth())
+    if (query.isNotBlank()) {
+        Text("Найдено: $count", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (hiddenSelection > 0) Text("Выбрано вне поиска: $hiddenSelection", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        TextButton(onClick = { onQueryChange("") }) { Text("Очистить поиск") }
     }
 }
 

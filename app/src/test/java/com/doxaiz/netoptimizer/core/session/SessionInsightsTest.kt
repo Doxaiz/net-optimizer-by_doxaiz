@@ -53,4 +53,13 @@ class SessionInsightsTest {
         assertEquals("1 ч 01 мин 01 с", SessionInsights.formatDuration(3661))
         assertEquals("—", SessionInsights.formatDuration(-1))
     }
+
+    @Test fun historyRangeSummarizesOnlyBoundedValidSeries() {
+        assertNull(SessionInsights.historyRange(emptyList()))
+        assertNull(SessionInsights.historyRange(listOf(-1, -4)))
+        assertEquals(SessionHistoryRange(3, 40, 10, 40), SessionInsights.historyRange(listOf(10, 20, 40)))
+        assertEquals(SessionHistoryRange(120, 130, 11, 130), SessionInsights.historyRange((0..130).toList()))
+        assertEquals(SessionHistoryRange(2, 0, 0, Int.MAX_VALUE), SessionInsights.historyRange(listOf(Int.MAX_VALUE, -1, 0)))
+    }
+
 }

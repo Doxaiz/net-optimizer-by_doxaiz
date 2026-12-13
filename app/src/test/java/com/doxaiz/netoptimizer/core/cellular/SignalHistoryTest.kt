@@ -64,6 +64,9 @@ class SignalHistoryTest {
         assertFalse(SignalHistory.canConnect(a, SignalObservation(4_000, -99, "5G")))
         assertFalse(SignalHistory.canConnect(a, SignalObservation(10_001, -99, "4G")))
         assertFalse(SignalHistory.canConnect(a, SignalObservation(1_000, -99, "4G")))
+        assertFalse(SignalHistory.canConnect(a, SignalObservation(4_000, -10, "4G")))
+        assertFalse(SignalHistory.canConnect(a.copy(technology = "3G"), SignalObservation(4_000, -99, "3G")))
+        assertTrue(SignalHistory.trim(listOf(SignalObservation(-1, -100, "4G")), 0).isEmpty())
     }
     @Test fun latestChangeNeedsAdjacentFreshValidPollsOfSameTechnology() {
         val first = SignalObservation(1_000, -100, "4G")
