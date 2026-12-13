@@ -45,4 +45,28 @@ class MobileCounterQueriesInstrumentedTest {
         withTimeout(10_000) { while (queries.read { 3 } != MobileCounterQueryResult.Value(3)) delay(10) }
         assertEquals(0, late.get())
     }
+    @Test fun lateUncooperativeValueIsNeverDeliveredAfterTimeout() = runBlocking {
+        val queries = MobileCounterQueries(1, 2_000)
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val returned = CountDownLatch(1)
+        val published = AtomicInteger()
+        try {
+            val task = async {
+                val result = queries.read {
+                    entered.countDown(); check(release.await(20, TimeUnit.SECONDS)); returned.countDown()
+                    999 // Simulated system call does not cooperate with cancellation.
+                }
+                if (result is MobileCounterQueryResult.Value) published.incrementAndGet()
+                result
+            }
+            assertTrue(withContext(Dispatchers.IO) { entered.await(10, TimeUnit.SECONDS) })
+            assertEquals(MobileCounterQueryResult.TimedOut, task.await())
+            assertEquals(MobileCounterQueryResult.Busy, queries.read { fail("must remain busy"); 0 })
+        } finally { release.countDown() }
+        assertTrue(withContext(Dispatchers.IO) { returned.await(10, TimeUnit.SECONDS) })
+        withTimeout(10_000) { while (queries.read { 1 } != MobileCounterQueryResult.Value(1)) delay(10) }
+        assertEquals(0, published.get())
+    }
+
 }

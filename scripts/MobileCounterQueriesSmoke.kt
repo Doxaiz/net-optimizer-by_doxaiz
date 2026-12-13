@@ -40,6 +40,30 @@ fun main() = runBlocking {
     try { queries.read { throw IllegalStateException("read error") }; error("Exception swallowed") }
     catch (e: IllegalStateException) { check(e.message == "read error") }
     check(queries.read { 1 } == MobileCounterQueryResult.Value(1))
+    // A system call may ignore cancellation and return a plausible but obsolete counter.
+    val uncooperative = MobileCounterQueries(1, 100)
+    val systemEntered = CountDownLatch(1)
+    val systemRelease = CountDownLatch(1)
+    val systemReturned = CountDownLatch(1)
+    val publishedLate = AtomicInteger()
+    try {
+        val response = async {
+            val result = uncooperative.read {
+                systemEntered.countDown()
+                check(systemRelease.await(10, TimeUnit.SECONDS))
+                systemReturned.countDown()
+                999 // deliberately do not check cancellation
+            }
+            if (result is MobileCounterQueryResult.Value) publishedLate.incrementAndGet()
+            result
+        }
+        check(withContext(Dispatchers.IO) { systemEntered.await(5, TimeUnit.SECONDS) })
+        check(response.await() == MobileCounterQueryResult.TimedOut)
+        check(uncooperative.read { error("Must not overlap") } == MobileCounterQueryResult.Busy)
+    } finally { systemRelease.countDown() }
+    check(withContext(Dispatchers.IO) { systemReturned.await(5, TimeUnit.SECONDS) })
+    withTimeout(5_000) { while (uncooperative.read { 1 } != MobileCounterQueryResult.Value(1)) delay(5) }
+    check(publishedLate.get() == 0)
     val cancelQueries = MobileCounterQueries(1, 10_000)
     val entered2 = CountDownLatch(1)
     val release2 = CountDownLatch(1)
@@ -50,6 +74,6 @@ fun main() = runBlocking {
         check(cancelQueries.read { error("Cancelled worker still blocked") } == MobileCounterQueryResult.Busy)
     } finally { release2.countDown() }
     withTimeout(5_000) { while (cancelQueries.read { 1 } != MobileCounterQueryResult.Value(1)) delay(5) }
-    println("Mobile counters: timeout, two blocked reads, 2000 busy retries, cleanup, cancellation and baseline reset checked")
+    println("Mobile counters: timeout, two blocked reads, 2000 busy retries, cleanup, uncooperative late values, cancellation and baseline reset checked")
     println("Synthetic JVM simulation only; does not test Android Binder or vendor counters")
 }

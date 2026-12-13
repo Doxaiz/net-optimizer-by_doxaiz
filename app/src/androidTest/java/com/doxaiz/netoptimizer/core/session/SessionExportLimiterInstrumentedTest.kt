@@ -80,4 +80,15 @@ class SessionExportLimiterInstrumentedTest {
         withTimeout(10_000) { while (limiter.export { 1 } != SessionExportResult.Saved(1)) delay(10) }
     }
 
+    @Test fun successfulWriterClosesProviderExactlyOnce() = runBlocking {
+        val row = SessionEntity(-2, "Тест", 0, "Игра", 1, 30, 40, 0, -1.0, 0, -90, "B3", "DNS", "Оператор", "30", false)
+        val closes = AtomicInteger()
+        val stream = object : ByteArrayOutputStream() {
+            override fun close() { check(closes.incrementAndGet() == 1); super.close() }
+        }
+        assertEquals(1, SessionExportWriter.write(listOf(row)) { stream })
+        assertEquals(1, closes.get())
+        assertTrue(stream.toString("UTF-8").contains("Тест"))
+    }
+
 }

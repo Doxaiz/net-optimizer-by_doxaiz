@@ -14,12 +14,19 @@ internal object SessionExportWriter {
         val job = currentCoroutineContext()
         job.ensureActive()
         val stream = open() ?: throw IOException("Document is unavailable")
-        stream.use { output ->
+        val writer = try {
             // Do not write a BOM or row if a blocked open returned after cancellation.
             job.ensureActive()
-            OutputStreamWriter(output, Charsets.UTF_8).buffered().use { writer ->
-                SessionCsv.write(writer, sessions) { job.ensureActive() }
-            }
+            OutputStreamWriter(stream, Charsets.UTF_8).buffered()
+        } catch (failure: Throwable) {
+            // Ownership has not reached the writer yet. Preserve cancellation even if close fails.
+            try { stream.close() } catch (closeFailure: Throwable) { failure.addSuppressed(closeFailure) }
+            throw failure
+        }
+        // The writer now owns the stream; closing both independently can close a provider twice.
+        writer.use {
+            job.ensureActive()
+            SessionCsv.write(it, sessions) { job.ensureActive() }
         }
         return sessions.size
     }
