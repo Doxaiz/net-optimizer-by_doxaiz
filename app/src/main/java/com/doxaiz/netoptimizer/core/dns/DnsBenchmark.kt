@@ -15,7 +15,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.net.InetSocketAddress
 
 /** Бесплатные DNS-серверы для бенчмарка */
-data class DnsServer(val name: String, val ip: String, val hint: String, val ms: Int = -1, val answered: Int? = null)
+data class DnsServer(val name: String, val ip: String, val hint: String, val ms: Int = -1, val answered: Int? = null, val busy: Boolean = false)
 
 object DnsCatalog {
     val servers = listOf(
@@ -59,22 +59,27 @@ class DnsBenchmark(private val context: android.content.Context) {
         }
         try {
             if (!safe()) return@withContext unavailable
-            val measured = coroutineScope {
-                DnsCatalog.servers.map { server ->
-                    async(Dispatchers.IO) {
-                        val times = mutableListOf<Int>()
-                        repeat(DnsSamples.ATTEMPTS) {
-                            currentCoroutineContext().ensureActive()
-                            if (!safe()) return@async server.copy(ms = -1)
-                            val time = measureOnce(network, server.ip)
-                            currentCoroutineContext().ensureActive()
-                            if (!safe()) return@async server.copy(ms = -1)
-                            if (time >= 0) times.add(time)
+            val measured = try {
+                coroutineScope {
+                    DnsCatalog.servers.map { server ->
+                        async(Dispatchers.IO) {
+                            val times = mutableListOf<Int>()
+                            repeat(DnsSamples.ATTEMPTS) {
+                                currentCoroutineContext().ensureActive()
+                                if (!safe()) return@async server.copy(ms = -1)
+                                val time = measureOnce(network, server.ip)
+                                currentCoroutineContext().ensureActive()
+                                if (!safe()) return@async server.copy(ms = -1)
+                                if (time >= 0) times.add(time)
+                            }
+                            val summary = DnsSamples.summarize(times)
+                            server.copy(ms = summary.medianMs ?: -1, answered = summary.answered)
                         }
-                        val summary = DnsSamples.summarize(times)
-                        server.copy(ms = summary.medianMs ?: -1, answered = summary.answered)
-                    }
-                }.awaitAll()
+                    }.awaitAll()
+                }
+            } catch (_: DnsCapacityException) {
+                currentCoroutineContext().ensureActive()
+                return@withContext if (safe()) unavailable.map { it.copy(busy = true) } else unavailable
             }
             if (!safe()) unavailable else measured.sortedBy { if (it.ms < 0) Int.MAX_VALUE else it.ms }
         } finally {

@@ -1,7 +1,9 @@
 package com.doxaiz.netoptimizer.core.dns
 
+import com.doxaiz.netoptimizer.core.net.BoundedAbortRequests
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -55,7 +57,7 @@ class CancellableDnsAttemptTest {
             }
             withContext(Dispatchers.IO) { server.receive(DatagramPacket(ByteArray(512), 512)) }
             withTimeout(2_000) { job.cancelAndJoin() }
-            assertTrue(client.get().isClosed)
+            withTimeout(2_000) { while (!client.get().isClosed) delay(10) }
             assertFalse(published)
         }
     }
@@ -74,7 +76,7 @@ class CancellableDnsAttemptTest {
             try {
                 assertTrue(withContext(Dispatchers.IO) { entered.await(5, TimeUnit.SECONDS) })
                 withTimeout(2_000) { job.cancelAndJoin() }
-                assertTrue(client.get().isClosed)
+                withTimeout(2_000) { while (!client.get().isClosed) delay(10) }
             } finally { release.countDown() }
             val received = withContext(Dispatchers.IO) {
                 try { server.receive(DatagramPacket(ByteArray(512), 512)); true }
@@ -88,4 +90,35 @@ class CancellableDnsAttemptTest {
         val result = CancellableDnsAttempt.measure(InetSocketAddress(loopback, 53), bind = { throw SecurityException() })
         assertEquals(-1, result)
     }
+
+    @Test fun cancelledBlockedBindRetainsCapacityUntilCleanup() = runBlocking {
+        val runner = DnsAttemptRunner(1, BoundedAbortRequests(1))
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        var published = false
+        val job = launch {
+            runner.measure(InetSocketAddress(loopback, 53), bind = {
+                entered.countDown(); check(release.await(10, TimeUnit.SECONDS))
+            })
+            published = true
+        }
+        try {
+            assertTrue(withContext(Dispatchers.IO) { entered.await(5, TimeUnit.SECONDS) })
+            withTimeout(2_000) { job.cancelAndJoin() }
+            repeat(100) {
+                try { runner.measure(InetSocketAddress(loopback, 53), bind = {}); fail("capacity released early") }
+                catch (_: DnsCapacityException) { }
+            }
+            assertFalse(published)
+        } finally { release.countDown() }
+        withTimeout(5_000) {
+            while (true) {
+                try {
+                    assertEquals(-1, runner.measure(InetSocketAddress(loopback, 53), bind = { throw SecurityException() }))
+                    break
+                } catch (_: DnsCapacityException) { delay(10) }
+            }
+        }
+    }
+
 }

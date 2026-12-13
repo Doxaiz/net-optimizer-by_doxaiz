@@ -12,6 +12,6 @@ coroutines=${COROUTINES_JAR:-"$kotlin_home/lib/kotlinx-coroutines-core-jvm.jar"}
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 src=app/src/main/java/com/doxaiz/netoptimizer/core/dns
-kotlinc -cp "$coroutines" "$src/DnsWire.kt" "$src/DnsUdpProbe.kt" "$src/CancellableDnsAttempt.kt" \
+kotlinc -cp "$coroutines" app/src/main/java/com/doxaiz/netoptimizer/core/net/BoundedAbortRequests.kt "$src/DnsWire.kt" "$src/DnsUdpProbe.kt" "$src/CancellableDnsAttempt.kt" \
     scripts/DnsCancellationSmoke.kt -include-runtime -d "$tmp/dns-cancellation.jar"
 java -cp "$tmp/dns-cancellation.jar:$coroutines" com.doxaiz.netoptimizer.core.dns.DnsCancellationSmokeKt

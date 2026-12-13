@@ -391,7 +391,10 @@ fun ToolsScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foregroun
                         DnsResultRows(dnsList, fastestDns)
                         if (dnsCompletedAt != null) MeasurementAgeLabel(dnsCompletedAt, nowMs)
                         if (dnsError) Text("Не удалось выполнить замер DNS.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                        if (dnsTried && !benching && fastestDns.isEmpty()) {
+                        if (dnsList.any { it.busy }) {
+                            Text("Предыдущие проверки DNS ещё завершаются. Подождите или перезапустите приложение.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                        }
+                        if (dnsTried && !benching && fastestDns.isEmpty() && dnsList.none { it.busy }) {
                             Text("Нет результатов или замер отменён. Возможные причины: нет мобильной сети, заряд ниже 20%, UDP/53 заблокирован, сервер недоступен или ответ некорректен.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Spacer(Modifier.height(8.dp))

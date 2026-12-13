@@ -1,7 +1,9 @@
 package com.doxaiz.netoptimizer.core.dns
 
+import com.doxaiz.netoptimizer.core.net.BoundedAbortRequests
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -50,7 +52,8 @@ fun main() = runBlocking {
         }
         withContext(Dispatchers.IO) { server.receive(DatagramPacket(ByteArray(512), 512)) }
         withTimeout(2_000) { job.cancelAndJoin() }
-        check(client.get().isClosed && !published)
+        withTimeout(2_000) { while (!client.get().isClosed) delay(10) }
+        check(!published)
         println("Cancelled during blocked UDP receive: socket closed, no result published")
     }
     DatagramSocket(InetSocketAddress(local, 0)).use { server ->
@@ -66,7 +69,7 @@ fun main() = runBlocking {
         try {
             check(withContext(Dispatchers.IO) { entered.await(5, TimeUnit.SECONDS) })
             withTimeout(2_000) { job.cancelAndJoin() }
-            check(client.get().isClosed)
+            withTimeout(2_000) { while (!client.get().isClosed) delay(10) }
         } finally { release.countDown() }
         val received = withContext(Dispatchers.IO) {
             try { server.receive(DatagramPacket(ByteArray(512), 512)); true }
@@ -75,6 +78,34 @@ fun main() = runBlocking {
         check(!received)
         println("Cancelled during simulated network bind: no later request sent")
     }
+    val runner = DnsAttemptRunner(1, BoundedAbortRequests(1))
+    val entered = CountDownLatch(1)
+    val release = CountDownLatch(1)
+    var published = false
+    val held = launch {
+        runner.measure(InetSocketAddress(local, 53), bind = {
+            entered.countDown(); check(release.await(10, TimeUnit.SECONDS))
+        })
+        published = true
+    }
+    try {
+        check(withContext(Dispatchers.IO) { entered.await(5, TimeUnit.SECONDS) })
+        withTimeout(2_000) { held.cancelAndJoin() }
+        repeat(1000) {
+            try { runner.measure(InetSocketAddress(local, 53), bind = {}); error("slot freed too early") }
+            catch (_: DnsCapacityException) { }
+        }
+        check(!published)
+    } finally { release.countDown() }
+    withTimeout(5_000) {
+        while (true) {
+            try {
+                check(runner.measure(InetSocketAddress(local, 53), bind = { throw SecurityException() }) == -1)
+                break
+            } catch (_: DnsCapacityException) { delay(10) }
+        }
+    }
+    println("Cancelled blocked bind retains DNS capacity across 1,000 calls, then recovers")
     check(CancellableDnsAttempt.measure(InetSocketAddress(local, 53), bind = { throw SecurityException() }) == -1)
     println("Bind errors fail closed; no public network used")
 }
