@@ -318,6 +318,7 @@ fun HomeScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foreground
                                     else -> AccentGreen
                                 })
                             Text(summary.explanation, style = MaterialTheme.typography.bodySmall)
+                            HomeLatencyDetailsContent(result, expanded = details)
                             Text(MeasurementAge.label(checkCompletedAt, maxOf(nowMs, SystemClock.elapsedRealtime())),
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             if (details) HomeDnsResult(dns, dnsBusy, dnsWasRequested)

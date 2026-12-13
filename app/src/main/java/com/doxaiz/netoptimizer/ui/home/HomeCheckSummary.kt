@@ -24,7 +24,7 @@ internal fun homeCheckSummary(result: PingResult): HomeCheckSummary = when (resu
         PingResultValidity.INVALID ->
             HomeCheckSummary("Нет данных", "Результат проверки недостоверен. Повторите замер.", false)
         PingResultValidity.NO_RESPONSE ->
-            HomeCheckSummary("Нет ответа", "Сайт не ответил на TCP-подключения. Попробуйте ещё раз.", false)
+            HomeCheckSummary("Нет ответа", "Сайт не ответил на TCP-подключения. Это не доказывает отсутствие интернета.", false)
         PingResultValidity.MEASURED -> HomeCheckSummary("${result.avgMs} мс", "TCP до сайта «${result.target.name}» · ответов ${result.successfulAttempts}/${result.attemptsMade}. В играх может отличаться.", true)
     }
 }

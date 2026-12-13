@@ -5,6 +5,7 @@ import com.doxaiz.netoptimizer.core.session.SessionProbePolicy
 import com.doxaiz.netoptimizer.core.traffic.LoadProbeMessages
 import com.doxaiz.netoptimizer.ui.home.homeCheckSummary
 import com.doxaiz.netoptimizer.ui.home.HomeCheckTarget
+import com.doxaiz.netoptimizer.ui.home.homeLatencyDetails
 import kotlinx.coroutines.*
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -29,6 +30,16 @@ fun main() = runBlocking {
         check("играх может отличаться" in summary.explanation && choice.pingTarget().port == 443)
         check(choice.label in homeCheckSummary(measured.copy(status = PingStatus.RESOLUTION_FAILED)).explanation)
     }
+    val full = PingResult(target, 30, 8, 0, true, 6, 6, PingStatus.COMPLETED, 25, 60)
+    check(homeLatencyDetails(full)?.distribution == "Медиана: 25 мс · максимум: 60 мс.")
+    check(homeLatencyDetails(full)?.spread?.contains("8 мс") == true)
+    check(homeLatencyDetails(full)?.partialNotice == null)
+    val partial = full.copy(successfulAttempts = 3, lossPercent = 50)
+    check(homeLatencyDetails(partial)?.partialNotice?.contains("не потеря пакетов") == true)
+    val one = full.copy(successfulAttempts = 1, lossPercent = 83, jitterMs = -1, medianMs = null, maximumMs = null)
+    check(homeLatencyDetails(one)?.spread == null && homeLatencyDetails(one)?.distribution == null)
+    check(homeLatencyDetails(full.copy(status = PingStatus.TIMED_OUT)) == null)
+    check(homeLatencyDetails(full.copy(maximumMs = 10)) == null)
     val runner = PingTestRunner(2)
     val entered = CountDownLatch(2)
     val release = CountDownLatch(1)
