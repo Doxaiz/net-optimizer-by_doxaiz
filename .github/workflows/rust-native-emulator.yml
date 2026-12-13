@@ -74,6 +74,9 @@ jobs:
             bash scripts/run-rust-instrumentation.sh com.doxaiz.netoptimizer.ui.tools.SpeedModeSelectorTest ${{ matrix.page_size }}
             bash scripts/run-rust-instrumentation.sh com.doxaiz.netoptimizer.ui.traffic.TrafficHistorySearchTest ${{ matrix.page_size }}
             bash scripts/run-rust-instrumentation.sh com.doxaiz.netoptimizer.ui.traffic.TrafficSummaryBusyTest ${{ matrix.page_size }}
+      - name: Summarize emulator progress on failure
+        if: failure()
+        run: python3 scripts/report-emulator-progress.py "$RUNNER_TEMP/netoptimizer-instrumentation"
       - name: Preserve emulator failure diagnostics
         if: failure()
         uses: actions/upload-artifact@v4

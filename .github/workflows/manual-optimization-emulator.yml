@@ -39,3 +39,11 @@ jobs:
           arch: x86_64
           disable-animations: true
           script: bash scripts/run-manual-checks.sh
+      - name: Preserve manual emulator diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: manual-emulator-diagnostics-api${{ matrix.api }}
+          path: ${{ runner.temp }}/netoptimizer-manual-diagnostics/
+          if-no-files-found: warn
+          retention-days: 7
