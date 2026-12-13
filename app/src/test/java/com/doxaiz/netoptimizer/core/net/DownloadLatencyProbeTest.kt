@@ -117,4 +117,42 @@ class DownloadLatencyProbeTest {
         assertEquals(0, result.loadedSuccesses)
         assertNull(result.differenceMs)
     }
+
+    @Test fun blockedSamplerHoldsSharedCapacityUntilItReturns() {
+        val slots = LatencySamplerSlots(1)
+        val entered = Semaphore(0)
+        val release = Semaphore(0)
+        val calls = AtomicInteger()
+        val probe = DownloadLatencyProbe(AtomicBoolean(false), {}, {
+            if (calls.incrementAndGet() <= 4) 20 else {
+                entered.release()
+                check(release.tryAcquire(15, TimeUnit.SECONDS))
+                60
+            }
+        }, sampleIntervalMs = 0, samplerSlots = slots)
+        try {
+            probe.measureIdle()
+            probe.onBytes(100)
+            assertTrue(entered.tryAcquire(5, TimeUnit.SECONDS))
+            probe.onBytes(100)
+            assertNull(probe.finish().differenceMs)
+            assertTrue(probe.samplerRunning())
+            repeat(100) {
+                val otherCalls = AtomicInteger()
+                val other = DownloadLatencyProbe(AtomicBoolean(false), {}, { otherCalls.incrementAndGet(); 20 }, 0, slots)
+                other.measureIdle()
+                other.onBytes(1)
+                assertFalse(other.samplerRunning())
+                assertEquals(4, otherCalls.get())
+                assertNull(other.finish().differenceMs)
+            }
+        } finally { release.release() }
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+        while (probe.samplerRunning() && System.nanoTime() < deadline) Thread.sleep(10)
+        assertFalse(probe.samplerRunning())
+        val recovered = slots.start { }
+        assertNotNull(recovered)
+        recovered!!.join(5_000)
+    }
+
 }

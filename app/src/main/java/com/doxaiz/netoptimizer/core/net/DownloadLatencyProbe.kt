@@ -9,7 +9,8 @@ internal class DownloadLatencyProbe(
     private val cancelled: AtomicBoolean,
     private val check: () -> Unit,
     private val connect: () -> Int,
-    private val sampleIntervalMs: Long = 150
+    private val sampleIntervalMs: Long = 150,
+    private val samplerSlots: LatencySamplerSlots = SharedLatencySamplerSlots.instance
 ) {
     private val active = AtomicBoolean(false)
     private val bytes = AtomicLong(0)
@@ -30,10 +31,8 @@ internal class DownloadLatencyProbe(
         bytes.addAndGet(count.toLong())
         if (sampler == null && idle.count { it >= 0 } >= LoadedLatencySummary.MIN_SUCCESS) {
             active.set(true)
-            sampler = Thread({ sampleWhileDownloading() }, "download-latency-probe").apply {
-                isDaemon = true
-                start()
-            }
+            sampler = samplerSlots.start { sampleWhileDownloading() }
+            if (sampler == null) active.set(false)
         }
     }
 
