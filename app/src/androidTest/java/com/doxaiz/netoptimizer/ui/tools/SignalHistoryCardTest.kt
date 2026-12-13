@@ -45,4 +45,17 @@ class SignalHistoryCardTest {
         }
         compose.onNodeWithText("Последний опрос: 0 с назад · нет данных").assertIsDisplayed()
     }
+    @Test fun changeIsReadableWithoutInterpretingTheChart() {
+        compose.setContent {
+            SignalHistoryCard(listOf(SignalObservation(1_000, -100, "4G"), SignalObservation(4_000, -96, "4G")), 4_000)
+        }
+        compose.onNodeWithText("Между опросами: +4 дБ").assertIsDisplayed()
+    }
+
+    @Test fun technologyChangesDoNotShowAChangeNumber() {
+        compose.setContent {
+            SignalHistoryCard(listOf(SignalObservation(1_000, -100, "4G"), SignalObservation(4_000, -96, "5G")), 4_000)
+        }
+        compose.onNodeWithText("Между опросами:", substring = true).assertDoesNotExist()
+    }
 }

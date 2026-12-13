@@ -29,6 +29,18 @@ object SignalHistory {
         return "Последний опрос: $ageSeconds с назад · $reading"
     }
 
+    /** Adjacent poll values only; this does not establish a common cell or data SIM. */
+    fun latestChange(points: List<SignalObservation>, nowMs: Long): Int? {
+        if (points.size < 2) return null
+        val first = points[points.lastIndex - 1]
+        val second = points.last()
+        if (first.atMs < 0 || second.atMs > nowMs || nowMs - second.atMs > SignalFreshness.MAX_POLL_AGE_MS ||
+            !canConnect(first, second) || second.technology !in listOf("4G", "5G")) return null
+        val before = first.rsrp?.takeIf { it in -160..-30 } ?: return null
+        val after = second.rsrp?.takeIf { it in -160..-30 } ?: return null
+        return after - before
+    }
+
     /** Ranges are kept separate: LTE and 5G observations are not a single continuous series. */
     fun rangesByTechnology(points: List<SignalObservation>): Map<String, IntRange> =
         listOf("4G", "5G").mapNotNull { technology ->

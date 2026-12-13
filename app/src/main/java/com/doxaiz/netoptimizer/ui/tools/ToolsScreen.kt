@@ -816,6 +816,10 @@ internal fun SignalHistoryCard(points: List<SignalObservation>, nowMs: Long) {
                 if (latestLabel != null) {
                     Text(latestLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+                SignalHistory.latestChange(points, nowMs)?.let { change ->
+                    val value = if (change > 0) "+$change" else "$change"
+                    Text("Между опросами: $value дБ", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 Canvas(Modifier.fillMaxWidth().height(96.dp)) {
                     val earliest = points.firstOrNull()?.atMs ?: nowMs
                     val span = (nowMs - earliest).coerceIn(30_000L, SignalHistory.WINDOW_MS).toFloat()
