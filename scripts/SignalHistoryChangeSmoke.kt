@@ -8,6 +8,17 @@ fun main() {
         check(SignalHistory.latestChange(readings, 19_001) == null)
         cases++
     }
+    for (value in -160..-30) {
+        for (tech in listOf("4G", "5G")) {
+            val label = SignalStrengthDescription.text(value, tech, SignalFreshnessStatus.FRESH)!!
+            val expected = when { value >= -80 -> "высокий"; value >= -95 -> "умеренный"; value >= -105 -> "низкий"; else -> "очень низкий" }
+            check(label == "Условный уровень RSRP: $expected. Скорость и пинг по нему не определить.")
+            check(SignalStrengthDescription.text(value, tech, SignalFreshnessStatus.STALE_POLL) == null)
+            check(SignalStrengthDescription.text(value, tech, SignalFreshnessStatus.STALE_MODEM) == null)
+        }
+    }
+    check(SignalStrengthDescription.text(-29, "4G", SignalFreshnessStatus.FRESH) == null)
+    check(SignalStrengthDescription.text(-80, "3G", SignalFreshnessStatus.FRESH) == null)
     val first = SignalObservation(1_000, -100, "4G")
     val next = SignalObservation(4_000, -95, "4G")
     check(SignalHistory.latestChange(listOf(first, next), 19_000) == 5)

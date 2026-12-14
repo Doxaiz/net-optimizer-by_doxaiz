@@ -31,8 +31,15 @@ internal object TrafficRanking {
 
     /** A filter must not silently hide apps selected for a later destructive action. */
     fun hiddenSelectionCount(selectedPackages: Set<String>, visible: List<AppTraffic>): Int {
-        val visiblePackages = visible.flatMap { it.packageNames }.toSet()
-        return selectedPackages.count { it !in visiblePackages }
+        if (selectedPackages.isEmpty()) return 0
+        // Track only selected packages instead of allocating every package in
+        // a potentially large history. Shared UIDs remain visible by any match.
+        val hidden = selectedPackages.toMutableSet()
+        for (app in visible) {
+            for (packageName in app.packageNames) hidden.remove(packageName)
+            if (hidden.isEmpty()) return 0
+        }
+        return hidden.size
     }
 
     fun sort(apps: List<AppTraffic>, order: TrafficSort): List<AppTraffic> = when (order) {

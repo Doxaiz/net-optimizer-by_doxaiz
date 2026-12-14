@@ -51,6 +51,18 @@ class TrafficRankingTest {
         assertEquals(0, TrafficRanking.hiddenSelectionCount(emptySet(), emptyList()))
     }
 
+    @Test fun hiddenSelectionsMatchReferenceForSharedAndDuplicatePackages() {
+        val random = java.util.Random(91)
+        repeat(1_000) {
+            val rows = List(random.nextInt(50)) { index ->
+                AppTraffic(index, "App", List(random.nextInt(5)) { "pkg.${random.nextInt(30)}" }, 0, 0, false)
+            }
+            val selected = List(random.nextInt(20)) { "pkg.${random.nextInt(40)}" }.toSet()
+            val visible = rows.flatMap { it.packageNames }.toSet()
+            assertEquals(selected.count { it !in visible }, TrafficRanking.hiddenSelectionCount(selected, rows))
+        }
+    }
+
     @Test fun visibleTotalsCountUidRowsAndRejectInvalidOrOverflowedValues() {
         val rows = listOf(AppTraffic(1, "One", listOf("a"), 10, 2, false),
             AppTraffic(2, "Shared", listOf("b", "c"), 5, 7, true))

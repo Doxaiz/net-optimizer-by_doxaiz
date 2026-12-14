@@ -39,6 +39,8 @@ import com.doxaiz.netoptimizer.core.cellular.CarrierProfiles
 import com.doxaiz.netoptimizer.core.cellular.SignalMonitor
 import com.doxaiz.netoptimizer.core.cellular.SignalProvenance
 import com.doxaiz.netoptimizer.core.cellular.SignalHelpPolicy
+import com.doxaiz.netoptimizer.core.cellular.SignalStrengthDescription
+import com.doxaiz.netoptimizer.core.cellular.SignalStrengthLevel
 import com.doxaiz.netoptimizer.core.cellular.SignalFreshness
 import com.doxaiz.netoptimizer.core.cellular.SignalFreshnessStatus
 import com.doxaiz.netoptimizer.core.cellular.withoutCellData
@@ -330,6 +332,7 @@ fun ToolsScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foregroun
                         if (signal.rsrp !in -160..-30) {
                             SignalMissingGuidance(freshness, rawSignal.hasPermission, onOpenSettings)
                         }
+                        SignalStrengthSummary(signal.rsrp, signal.networkType, freshness)
                         val freshnessText = when (freshness) {
                             SignalFreshnessStatus.STALE_MODEM -> "Сведения от модема старше 30 секунд. Показания скрыты, звук и вибрация отключены до обновления."
                             SignalFreshnessStatus.STALE_POLL -> "Нет свежего опроса Android. Показания скрыты, звук и вибрация отключены до обновления."
@@ -664,6 +667,13 @@ fun ToolsScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foregroun
                 }
             }
         }
+    }
+}
+
+@Composable
+internal fun SignalStrengthSummary(rsrp: Int, technology: String, freshness: SignalFreshnessStatus) {
+    SignalStrengthDescription.text(rsrp, technology, freshness)?.let {
+        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -1144,12 +1154,12 @@ private fun RadarCanvas(rsrp: Int, soundOn: Boolean = true, vibOn: Boolean = fal
         }
     }
     // Цвет центрального маркера зависит от силы сигнала (RSRP)
-    val centerColor = when {
-        rsrp !in -160..-30 -> Color.Gray
-        rsrp >= -80 -> AccentGreen
-        rsrp >= -95 -> AccentCyan
-        rsrp >= -105 -> Color(0xFFFFB020)
-        else -> Color(0xFFFF4D6D)
+    val centerColor = when (SignalStrengthDescription.level(rsrp)) {
+        null -> Color.Gray
+        SignalStrengthLevel.HIGH -> AccentGreen
+        SignalStrengthLevel.MODERATE -> AccentCyan
+        SignalStrengthLevel.LOW -> Color(0xFFFFB020)
+        SignalStrengthLevel.VERY_LOW -> Color(0xFFFF4D6D)
     }
     Canvas(Modifier.size(200.dp)) {
         val c = center
