@@ -29,6 +29,19 @@ class SignalHistoryCardTest {
         compose.onNodeWithText("Ожидаем первый опрос.").assertIsDisplayed()
     }
 
+    @Test fun countsDistinguishReportedTechnologiesAndMissingPolls() {
+        compose.setContent {
+            SignalHistoryCard(listOf(SignalObservation(1_000, -95, "4G"), SignalObservation(2_000, -110, "5G"),
+                SignalObservation(3_000, null, "5G")), 4_000)
+        }
+        compose.onNodeWithText("Опросов: 3 · 4G: 1 · 5G: 1 · без данных: 1").assertIsDisplayed()
+    }
+
+    @Test fun expiredHistoryDoesNotShowPollCounts() {
+        compose.setContent { SignalHistoryCard(listOf(SignalObservation(1_000, -95, "4G")), 130_000) }
+        compose.onNodeWithText("Опросов:", substring = true).assertDoesNotExist()
+    }
+
     @Test fun signalSourceDoesNotImplyTheDataSimWasIdentified() {
         compose.setContent { SignalProvenanceNote() }
         compose.onNodeWithText("Одна из зарегистрированных сот. При нескольких SIM она может не относиться к мобильным данным.").assertIsDisplayed()

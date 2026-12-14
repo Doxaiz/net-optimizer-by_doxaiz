@@ -43,6 +43,25 @@ class SignalHistoryTest {
         assertNull(SignalHistory.latestLabel(listOf(SignalObservation(-1, -95, "4G")), 1_000))
     }
 
+    @Test fun pollCountsUseVisibleWindowAndNeverTreatMissingAsSignal() {
+        val now = 125_000L
+        val points = listOf(
+            SignalObservation(1_000, -100, "4G"), // expired
+            SignalObservation(5_000, -95, "4G"), // inclusive boundary
+            SignalObservation(8_000, -96, "4G"),
+            SignalObservation(11_000, -120, "5G"),
+            SignalObservation(14_000, null, "4G"),
+            SignalObservation(17_000, -10, "5G"),
+            SignalObservation(20_000, -80, "3G"),
+            SignalObservation(125_001, -90, "4G") // future
+        )
+        assertEquals(SignalPollCounts(6, 2, 1, 3), SignalHistory.pollCounts(points, now))
+        assertNull(SignalHistory.pollCounts(points, 1_000_000))
+        assertNull(SignalHistory.pollCounts(emptyList(), now))
+        val repeated = List(50) { SignalObservation(it.toLong(), -100, "4G") }
+        assertEquals(SignalPollCounts(42, 42, 0, 0), SignalHistory.pollCounts(repeated, 50))
+    }
+
     @Test fun rangesKeepTechnologiesSeparateAndIgnoreMissingOrInvalidReadings() {
         val points = listOf(
             SignalObservation(1_000, -100, "4G"),

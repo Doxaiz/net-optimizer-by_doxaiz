@@ -3,6 +3,9 @@ package com.doxaiz.netoptimizer.core.cellular
 /** Poll snapshots, not guaranteed to be fresh modem measurements. Null marks an unavailable reading. */
 data class SignalObservation(val atMs: Long, val rsrp: Int?, val technology: String?)
 
+/** Counts UI poll observations, not distinct modem measurements, cells or SIMs. */
+data class SignalPollCounts(val total: Int, val lte: Int, val nr: Int, val unavailable: Int)
+
 object SignalHistory {
     const val WINDOW_MS = 120_000L
     const val MAX_POINTS = 42
@@ -17,6 +20,15 @@ object SignalHistory {
 
     fun trim(previous: List<SignalObservation>, nowMs: Long): List<SignalObservation> =
         previous.filter { it.atMs >= 0 && it.atMs <= nowMs && nowMs - it.atMs <= WINDOW_MS }.takeLast(MAX_POINTS)
+
+    /** Uses the exact visible, bounded time window; invalid values count as unavailable. */
+    fun pollCounts(points: List<SignalObservation>, nowMs: Long): SignalPollCounts? {
+        val visible = trim(points, nowMs)
+        if (visible.isEmpty()) return null
+        val lte = visible.count { it.technology == "4G" && it.rsrp?.let { value -> value in -160..-30 } == true }
+        val nr = visible.count { it.technology == "5G" && it.rsrp?.let { value -> value in -160..-30 } == true }
+        return SignalPollCounts(visible.size, lte, nr, visible.size - lte - nr)
+    }
 
     /** Describe the latest poll, not the last successful value from an earlier poll. */
     fun latestLabel(points: List<SignalObservation>, nowMs: Long): String? {

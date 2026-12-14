@@ -857,6 +857,10 @@ internal fun SignalHistoryCard(points: List<SignalObservation>, nowMs: Long) {
                 }
                 Text("Прошлое ← → сейчас · сверху −30, снизу −160 дБм. Разрывы — нет данных, большой перерыв или смена 4G/5G. Сота или SIM могли меняться.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            SignalHistory.pollCounts(visible, nowMs)?.let { counts ->
+                Text("Опросов: ${counts.total} · 4G: ${counts.lte} · 5G: ${counts.nr} · без данных: ${counts.unavailable}",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             Text("До 2 минут опросов. Один замер модема может повторяться; при неизвестном возрасте свежесть не гарантирована. При выходе история очищается.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
