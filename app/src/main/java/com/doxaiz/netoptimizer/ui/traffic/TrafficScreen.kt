@@ -31,15 +31,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import android.os.SystemClock
-import com.doxaiz.netoptimizer.core.shizuku.ShizukuManager
 import com.doxaiz.netoptimizer.core.net.CellularNetwork
 import com.doxaiz.netoptimizer.core.traffic.AppTraffic
-import com.doxaiz.netoptimizer.core.traffic.BatchStop
-import com.doxaiz.netoptimizer.core.traffic.StopOutcome
-import com.doxaiz.netoptimizer.core.traffic.StopCommandGuard
-import com.doxaiz.netoptimizer.core.traffic.StopCommandResult
-import com.doxaiz.netoptimizer.core.traffic.StopPolicy
-import com.doxaiz.netoptimizer.core.traffic.StopResult
 import com.doxaiz.netoptimizer.core.traffic.StopTarget
 import com.doxaiz.netoptimizer.core.traffic.MobileRate
 import com.doxaiz.netoptimizer.core.traffic.MobileRateObservation
@@ -79,9 +72,6 @@ import com.doxaiz.netoptimizer.core.traffic.LoadSample
 import com.doxaiz.netoptimizer.core.traffic.ManualAppPins
 import com.doxaiz.netoptimizer.core.traffic.ManualAppList
 import com.doxaiz.netoptimizer.core.traffic.ManualSettingsDestination
-import com.doxaiz.netoptimizer.core.traffic.OneTapOptimization
-import com.doxaiz.netoptimizer.core.traffic.OneTapOperations
-import com.doxaiz.netoptimizer.core.traffic.OneTapResult
 import com.doxaiz.netoptimizer.core.traffic.DataSaver
 import com.doxaiz.netoptimizer.core.traffic.BoundedDataSaverStatusReads
 import com.doxaiz.netoptimizer.core.traffic.DataSaverStatus
@@ -104,7 +94,6 @@ import java.util.Locale
 // The history card follows the title, optimization card and current-traffic card.
 private const val TRAFFIC_HISTORY_CARD_INDEX = 3
 
-private class StopHalted(message: String) : Exception(message)
 
 @Composable
 internal fun ManualBackgroundDataAdvice() {
@@ -193,14 +182,9 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
     var dataSaverStatus by remember(dataSaver) { mutableStateOf(DataSaverStatus.UNKNOWN) }
     var dataSaverLoading by remember(dataSaver) { mutableStateOf(false) }
     var dataSaverRefresh by remember(dataSaver) { mutableLongStateOf(0L) }
-    var shizukuReady by remember { mutableStateOf(ShizukuManager.isReady()) }
-    var globalDataSaver by remember { mutableStateOf<Boolean?>(null) }
-    var pendingDataSaver by remember { mutableStateOf<Boolean?>(null) }
     var dataSaverBusy by remember { mutableStateOf(false) }
-    var dataSaverMessage by remember { mutableStateOf<String?>(null) }
     var pendingOptimization by remember { mutableStateOf(false) }
     var compareManual by remember { mutableStateOf(false) }
-    var compareAutomatic by remember { mutableStateOf(true) }
     val endpointPreferences = remember(context) { context.applicationContext.getSharedPreferences("comparison_endpoint", android.content.Context.MODE_PRIVATE) }
     var comparisonHost by rememberSaveable { mutableStateOf(if (endpointPreferences.contains("host")) endpointPreferences.getString("host", "") ?: "" else ComparisonEndpoint.DEFAULT_HOST) }
     var comparisonPort by rememberSaveable { mutableStateOf(if (endpointPreferences.contains("port")) endpointPreferences.getString("port", "") ?: "" else ComparisonEndpoint.DEFAULT_PORT) }
@@ -328,19 +312,12 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
     var historyQuery by rememberSaveable { mutableStateOf("") }
     var protectedApps by remember { mutableStateOf(monitor.protectedByUser()) }
     var filter by remember { mutableStateOf("all") }
-    var notice by remember { mutableStateOf<String?>(null) }
     var usageAccessError by remember { mutableStateOf(false) }
-    var pendingStop by remember { mutableStateOf<AppTraffic?>(null) }
-    var pendingBatch by remember { mutableStateOf(false) }
-    var selectedApps by remember { mutableStateOf<Map<String, AppTraffic>>(emptyMap()) }
-    var stopResults by remember { mutableStateOf<List<StopResult>>(emptyList()) }
-    var stopJob by remember { mutableStateOf<Job?>(null) }
-    var stopping by remember { mutableStateOf(false) }
 
     DisposableEffect(lifecycle, optimizer, dataSaver) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_START -> { foreground = true; dataSaverRefresh++; shizukuReady = ShizukuManager.isReady(); optimizer.onStart() }
+                Lifecycle.Event.ON_START -> { foreground = true; dataSaverRefresh++; optimizer.onStart() }
                 Lifecycle.Event.ON_STOP -> {
                     foreground = false
                     if (loadMeasuring) {
@@ -349,7 +326,7 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
                         loadMeasuring = false; loadResult = null
                     }
                     optimizer.onStop()
-                    pendingStop = null; pendingBatch = false; pendingDataSaver = null; pendingOptimization = false
+                    pendingOptimization = false
                     pendingManualApp = null; manualPickerOpen = false; endpointEditorOpen = false
                     if (manualAppJob?.isActive == true && !awaitingAppSettings) {
                         manualAppJob?.cancel()
@@ -359,16 +336,12 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
                         optimizationJob?.cancel()
                         optimizationMessage = "Оптимизация прервана. Настройка могла измениться — проверьте её ниже."
                     } else if (!awaitingManualSettings && !manualSettingsReturned) optimizationMessage = null
-                    if (stopping) {
-                        stopJob?.cancel()
-                        notice = "Оставшиеся команды отменены. Уже запущенная команда могла выполниться."
-                    }
                 }
                 else -> Unit
             }
         }
         lifecycle.addObserver(observer)
-        onDispose { lifecycle.removeObserver(observer); loadJob?.cancel(); manualAppJob?.cancel(); optimizationJob?.cancel(); stopJob?.cancel(); optimizer.clear() }
+        onDispose { lifecycle.removeObserver(observer); loadJob?.cancel(); manualAppJob?.cancel(); optimizationJob?.cancel(); optimizer.clear() }
     }
     LaunchedEffect(optimizationRequested) {
         if (optimizationRequested) {
@@ -394,9 +367,6 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
             }
         } else manualAppsLoading = false
     }
-    LaunchedEffect(foreground, shizukuReady) {
-        globalDataSaver = if (foreground && shizukuReady) ShizukuManager.globalDataSaverEnabled() else null
-    }
     LaunchedEffect(monitor, foreground) {
         rateObservation = null
         history = emptyList()
@@ -413,14 +383,9 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
     var summaryRequestId by remember { mutableLongStateOf(0L) }
     LaunchedEffect(monitor, foreground, refresh, period) {
         val requestId = ++summaryRequestId
-        // A confirmed batch refers to the history the user reviewed; stop on any reload.
-        if (stopping) stopJob?.cancel()
         if (foreground) {
             loading = true
             summary = null
-            // A selection belongs to the history the user actually reviewed, not the next query.
-            selectedApps = emptyMap()
-            pendingBatch = false
             usageAccessError = false
             try {
                 val result = monitor.summary(period)
@@ -443,58 +408,6 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
     val shown = remember(searchResults, filter, protectedApps) { searchResults.filter { filter == "all" || isProtected(it) } }
     val visible = if (details) shown else searchResults
     val visibleTotals = remember(visible) { TrafficRanking.visibleTotals(visible) }
-    val hiddenSelections = remember(selectedApps, visible) { TrafficRanking.hiddenSelectionCount(selectedApps.keys, visible) }
-
-    fun stopSelected() {
-        if (stopping) return
-        val targets = selectedApps.values.mapNotNull { app -> app.packageNames.singleOrNull()?.let { StopTarget(app.uid, it, app.label) } }
-        if (targets.isEmpty()) {
-            notice = "Выберите приложения."
-            return
-        }
-        if (!ShizukuManager.isReady()) {
-            notice = "Для общей остановки нужен запущенный Shizuku с разрешением. Без него используйте «Стоп» у каждого приложения и системные настройки."
-            return
-        }
-        stopResults = emptyList()
-        notice = "Отправляем команды…"
-        stopping = true
-        stopJob = scope.launch {
-            try {
-                val initial = BoundedNetworkConditions.queries.read { CellularNetwork.active(appContext) }
-                    ?: throw StopHalted("Мобильная сеть недоступна или её не удалось проверить. Команды не отправлены.")
-                BatchStop.run(targets, { monitor.canStopNow(it) }, { target ->
-                    when (StopCommandGuard.run(initial,
-                        foreground = { lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) },
-                        currentNetwork = { BoundedNetworkConditions.queries.read { CellularNetwork.active(appContext) } },
-                        revalidate = { monitor.canStopNow(target) },
-                        shizukuReady = ShizukuManager::isReady,
-                        send = { ShizukuManager.forceStopApp(target.packageName) })) {
-                        StopCommandResult.SENT -> true
-                        StopCommandResult.FAILED -> false
-                        StopCommandResult.BACKGROUND -> throw StopHalted("Приложение свёрнуто; оставшиеся команды не отправлены.")
-                        StopCommandResult.NETWORK_UNKNOWN_OR_CHANGED -> throw StopHalted("Сеть изменилась или её не удалось проверить; оставшиеся команды не отправлены.")
-                        StopCommandResult.PROTECTED_OR_CHANGED -> throw StopHalted("Не пройдена повторная проверка защиты; оставшиеся команды не отправлены.")
-                        StopCommandResult.SHIZUKU_UNAVAILABLE -> throw StopHalted("Shizuku недоступен; оставшиеся команды не отправлены.")
-                    }
-                }, { result ->
-                    stopResults = stopResults + result
-                    if (result.outcome != StopOutcome.FAILED) selectedApps = selectedApps - result.target.packageName
-                })
-                notice = "Проверка команд завершена. Успех команды не доказывает, что приложение использовало сеть или что связь улучшилась."
-            } catch (e: CancellationException) {
-                notice = "Оставшиеся команды отменены. Уже запущенная команда могла выполниться."
-                throw e
-            } catch (e: StopHalted) {
-                notice = e.message
-            } catch (_: Exception) {
-                notice = "Не удалось завершить обработку. Уже запущенная команда могла выполниться."
-            } finally {
-                stopping = false
-                stopJob = null
-            }
-        }
-    }
 
     fun startManualOptimization(compare: Boolean) {
         if (dataSaverBusy || optimizationJob?.isActive == true || awaitingManualSettings) return
@@ -557,68 +470,6 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
         }
     }
 
-    fun startOptimization(compare: Boolean) {
-        if (dataSaverBusy || optimizationJob?.isActive == true) return
-        val target = comparisonTarget
-        if (compare && target == null) { optimizationMessage = "Проверьте адрес TCP-замера."; return }
-        manualSettingsReturned = false
-        dataSaverBusy = true
-        optimizationMessage = if (compare) "Измеряем задержку до изменений…" else "Проверяем настройку…"
-        optimizationJob = scope.launch {
-            try {
-                if (compare) {
-                    optimizer.start(requireNotNull(target))
-                    val baselinePhase = snapshotFlow { optimizer.state.phase }
-                        .first { it == LoadPhase.READY || it == LoadPhase.IDLE }
-                    if (baselinePhase != LoadPhase.READY) {
-                        optimizationMessage = (optimizer.state.message.ifEmpty { "Исходный замер не удался." }) + " Настройка не изменена."
-                        return@launch
-                    }
-                } else optimizer.clear()
-                optimizationMessage = "Проверяем и ограничиваем фоновые загрузки…"
-                val result = OneTapOptimization.apply(object : OneTapOperations {
-                    override fun canContinue() = lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) &&
-                        ShizukuManager.isReady() && (!compare || optimizer.canApplyChange())
-                    override suspend fun readGlobalSetting() = ShizukuManager.globalDataSaverEnabled()
-                    override suspend fun enableDataSaver() = ShizukuManager.setDataSaver(true)
-                })
-                globalDataSaver = ShizukuManager.globalDataSaverEnabled()
-                dataSaverRefresh++
-                when (result) {
-                    OneTapResult.ENABLED -> {
-                        if (!compare) {
-                            optimizationMessage = "Экономия трафика включена. Сравнение не выполнялось."
-                            return@launch
-                        }
-                        optimizationMessage = "Фоновые загрузки ограничены. Повторяем замер…"
-                        delay(1_000)
-                        if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) || !optimizer.canApplyChange()) {
-                            optimizationMessage = "Настройка включена, но сравнение прервано. Проверить или выключить её можно ниже."
-                            return@launch
-                        }
-                        optimizer.measureAfter()
-                        val finalPhase = snapshotFlow { optimizer.state.phase }
-                            .first { it == LoadPhase.RESULT || it == LoadPhase.READY || it == LoadPhase.IDLE }
-                        optimizationMessage = if (finalPhase == LoadPhase.RESULT)
-                            "Экономия трафика включена. Сравнение — ниже."
-                        else "Настройка включена, но повторный замер не удался."
-                    }
-                    OneTapResult.ALREADY_ENABLED -> optimizationMessage = "Экономия трафика уже была включена. Новых изменений нет."
-                    OneTapResult.UNAVAILABLE -> optimizationMessage = "Не удалось проверить настройку. Изменений нет."
-                    OneTapResult.UNCONFIRMED -> optimizationMessage = "Не удалось подтвердить изменение. Проверьте настройку ниже."
-                    OneTapResult.INTERRUPTED -> optimizationMessage = "Оптимизация прервана. Настройка могла измениться — проверьте её ниже."
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                optimizationMessage = "Не удалось завершить оптимизацию. Проверьте настройку ниже."
-            } finally {
-                dataSaverBusy = false
-                optimizationJob = null
-            }
-        }
-    }
-
     if (endpointEditorOpen) {
         val draftTarget = remember(endpointDraftHost, endpointDraftPort) { ComparisonEndpoint.parse(endpointDraftHost, endpointDraftPort) }
         AlertDialog(
@@ -649,20 +500,17 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
     }
 
     if (pendingOptimization && !endpointEditorOpen) {
-        val ready = ShizukuManager.isReady()
         AlertDialog(
             onDismissRequest = { pendingOptimization = false },
             title = { Text("Оптимизировать сеть?") },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
-                    Text(if (ready)
-                        "Включим экономию трафика на лимитных сетях, включая Wi‑Fi. Уведомления могут задерживаться. Настройка действует до отключения; улучшение не гарантировано."
-                        else "Откроем настройки Android. Экономия трафика ограничивает фон на лимитных сетях, включая Wi‑Fi; уведомления могут задерживаться. Действует до отключения, улучшение не гарантировано.")
-                    Row(Modifier.fillMaxWidth().clickable { if (ready) compareAutomatic = !compareAutomatic else compareManual = !compareManual }, verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = if (ready) compareAutomatic else compareManual, onCheckedChange = { if (ready) compareAutomatic = it else compareManual = it })
+                    Text("Откроем настройки Android. Экономия трафика ограничивает фон на лимитных сетях, включая Wi‑Fi; уведомления могут задерживаться. Улучшение не гарантировано.")
+                    Row(Modifier.fillMaxWidth().clickable { compareManual = !compareManual }, verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = compareManual, onCheckedChange = { compareManual = it })
                         Text("Сравнить задержку до и после")
                     }
-                    if (if (ready) compareAutomatic else compareManual) {
+                    if (compareManual) {
                         EndpointButton(comparisonTarget?.let(ComparisonEndpoint::label), ::editComparisonEndpoint)
                         Text("Каждая серия — 6 TCP-подключений с паузой 1 секунда между попытками; с ожиданием ответов может занять дольше 5 секунд. Это не пинг игры.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
@@ -670,7 +518,7 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
             },
             confirmButton = { TextButton(onClick = {
                 pendingOptimization = false
-                if (ready) startOptimization(compareAutomatic) else startManualOptimization(compareManual)
+                startManualOptimization(compareManual)
             }) { Text("Начать") } },
             dismissButton = { TextButton(onClick = { pendingOptimization = false }) { Text("Отмена") } }
         )
@@ -832,144 +680,20 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
         )
     }
 
-    pendingDataSaver?.let { enable ->
-        AlertDialog(
-            onDismissRequest = { pendingDataSaver = null },
-            title = { Text(if (enable) "Ограничить фоновые загрузки?" else "Выключить экономию трафика?") },
-            text = { Text(if (enable)
-                "Android ограничит часть фонового трафика на лимитных сетях, включая лимитный Wi‑Fi. Уведомления и синхронизация могут задержаться. Настройка действует на всём устройстве и останется включённой, пока вы её не выключите."
-                else "Экономия трафика выключится для всего устройства. Фоновые загрузки снова смогут использовать сеть.") },
-            confirmButton = { TextButton(onClick = {
-                pendingDataSaver = null
-                dataSaverBusy = true
-                dataSaverMessage = null
-                optimizationMessage = null
-                scope.launch {
-                    try {
-                        val current = ShizukuManager.globalDataSaverEnabled()
-                        if (current == null || current != !enable) {
-                            globalDataSaver = current
-                            dataSaverMessage = "Настройка изменилась или недоступна. Проверьте её и повторите."
-                            return@launch
-                        }
-                        val sent = ShizukuManager.setDataSaver(enable)
-                        var observed = ShizukuManager.globalDataSaverEnabled()
-                        repeat(4) {
-                            if (observed != enable) {
-                                delay(250)
-                                observed = ShizukuManager.globalDataSaverEnabled()
-                            }
-                        }
-                        globalDataSaver = observed
-                        dataSaverRefresh++
-                        shizukuReady = ShizukuManager.isReady()
-                        dataSaverMessage = if (sent && observed == enable) {
-                            if (enable) "Экономия трафика включена." else "Экономия трафика выключена."
-                        } else "Не удалось подтвердить изменение. Проверьте системные настройки."
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (_: Exception) {
-                        globalDataSaver = null
-                        dataSaverRefresh++
-                        dataSaverMessage = "Не удалось подтвердить изменение. Проверьте системные настройки."
-                    } finally { dataSaverBusy = false }
-                }
-            }) { Text(if (enable) "Включить" else "Выключить") } },
-            dismissButton = { TextButton(onClick = { pendingDataSaver = null }) { Text("Отмена") } }
-        )
-    }
-
-    pendingStop?.let { app ->
-        AlertDialog(
-            onDismissRequest = { pendingStop = null },
-            title = { Text("Остановить ${app.label}?") },
-            text = { Text("Принудительная остановка влияет на всё приложение, не только мобильный интернет: могут прерваться загрузки, фоновые задачи и уведомления. Без Shizuku откроется системная карточка, где действие нужно подтвердить вручную.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    pendingStop = null
-                    val pkg = app.packageNames.singleOrNull()
-                    if (pkg != null && !isProtected(app) && !stopping) {
-                        stopping = true
-                        stopJob = scope.launch {
-                            try {
-                                val initial = if (ShizukuManager.isReady())
-                                    BoundedNetworkConditions.queries.read { CellularNetwork.active(appContext) } else null
-                                if (initial == null && ShizukuManager.isReady()) {
-                                    notice = "Мобильная сеть недоступна или её не удалось проверить; команда не отправлена."
-                                } else {
-                                    val target = StopTarget(app.uid, pkg, app.label)
-                                    val allowed = monitor.canStopNow(target)
-                                    currentCoroutineContext().ensureActive()
-                                    if (!allowed) {
-                                        notice = "Не пройдена проверка защиты; команда не отправлена."
-                                    } else {
-                                        val result = if (initial == null) StopCommandResult.SHIZUKU_UNAVAILABLE else
-                                            StopCommandGuard.run(initial,
-                                                foreground = { lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) },
-                                                currentNetwork = { BoundedNetworkConditions.queries.read { CellularNetwork.active(appContext) } },
-                                                revalidate = { monitor.canStopNow(target) },
-                                                shizukuReady = ShizukuManager::isReady,
-                                                send = { ShizukuManager.forceStopApp(pkg) })
-                                        when (result) {
-                                            StopCommandResult.SENT -> {
-                                                notice = "Команда остановки принята: ${app.label}. Эффект на сеть не проверен."
-                                                selectedApps = selectedApps - pkg
-                                            }
-                                            StopCommandResult.BACKGROUND -> notice = "Приложение свёрнуто; команда не отправлена."
-                                            StopCommandResult.NETWORK_UNKNOWN_OR_CHANGED -> notice = "Сеть изменилась или её не удалось проверить; команда не отправлена."
-                                            StopCommandResult.PROTECTED_OR_CHANGED -> notice = "Не пройдена повторная проверка защиты; команда не отправлена."
-                                            StopCommandResult.FAILED, StopCommandResult.SHIZUKU_UNAVAILABLE -> {
-                                                currentCoroutineContext().ensureActive()
-                                                notice = if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) "Действие отменено: приложение свёрнуто."
-                                                else if (monitor.openAppSettings(pkg)) "Открыта карточка приложения; при необходимости нажмите «Остановить»."
-                                                else "Не удалось открыть карточку приложения."
-                                            }
-                                        }
-                                    }
-                                }
-                            } catch (e: CancellationException) {
-                                notice = "Действие отменено. Уже запущенная команда могла выполниться."
-                                throw e
-                            } catch (_: Exception) {
-                                notice = "Не удалось выполнить действие."
-                            } finally { stopping = false; stopJob = null }
-                        }
-                    }
-                }) { Text("Продолжить") }
-            },
-            dismissButton = { TextButton(onClick = { pendingStop = null }) { Text("Отмена") } }
-        )
-    }
-
-    if (pendingBatch) {
-        AlertDialog(
-            onDismissRequest = { pendingBatch = false },
-            title = { Text("Остановить выбранные приложения?") },
-            text = {
-                Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Остановятся целые приложения, не только их мобильный трафик. Могут прерваться загрузки, фоновые задачи и уведомления. История расхода не доказывает, что они сейчас активны. Для общей остановки необходим Shizuku.")
-                    selectedApps.values.forEach { app -> Text("• ${app.label} (${app.packageNames.singleOrNull() ?: "—"})", style = MaterialTheme.typography.bodySmall) }
-                }
-            },
-            confirmButton = { TextButton(onClick = { pendingBatch = false; stopSelected() }) { Text("Остановить выбранные") } },
-            dismissButton = { TextButton(onClick = { pendingBatch = false }) { Text("Отмена") } }
-        )
-    }
-
     LazyColumn(modifier = modifier.fillMaxSize().padding(14.dp), state = trafficListState, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             SectionHeader("ТРАФИК · МОБИЛЬНАЯ СЕТЬ", "Нагрузка, история расхода и ручные ограничения")
             if (!expert) TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) "Скрыть дополнительные действия" else "Показать дополнительные действия") }
         }
         item {
-            LoadOptimizationCard(optimizer, details, dataSaverStatus, globalDataSaver, dataSaverBusy || manualAppBusy, dataSaverMessage, optimizationMessage, optimizationJob?.isActive == true || manualAppJob?.isActive == true,
-                onOptimize = { compareManual = false; compareAutomatic = true; pendingOptimization = true },
+            LoadOptimizationCard(optimizer, details, dataSaverStatus, dataSaverBusy || manualAppBusy, optimizationMessage, optimizationJob?.isActive == true || manualAppJob?.isActive == true,
+                onOptimize = { compareManual = false; pendingOptimization = true },
                 onManualApps = { manualAppQuery = ""; manualPickerOpen = true },
                 endpointLabel = comparisonTarget?.let(ComparisonEndpoint::label), onEditEndpoint = ::editComparisonEndpoint,
                 onStartComparison = { comparisonTarget?.let { optimizer.start(it) } ?: run { optimizationMessage = "Проверьте адрес TCP-замера." } },
                 manualAppBusy = manualAppBusy, manualAppNotice = manualAppNotice,
                 onCancelOptimization = { manualAppJob?.cancel(); optimizationJob?.cancel(); optimizer.clear(); manualAppNotice = "Действие остановлено."; optimizationMessage = "Остановлено. Настройка могла измениться — проверьте её ниже." },
-                onDirectChange = { pendingDataSaver = it }, openDataSaver = { dataSaver.openSettings() },
+                openDataSaver = { dataSaver.openSettings() },
                 dataSaverLoading = dataSaverLoading, onRefreshDataSaver = { dataSaverRefresh++ })
         }
         item {
@@ -1096,35 +820,14 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
         }
         if (details) item {
             Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("all" to "Все", "white" to "Белый список").forEach { (key, label) ->
+                listOf("all" to "Все", "white" to "Защищённые").forEach { (key, label) ->
                     FilterChip(selected = filter == key, onClick = { filter = key }, label = { Text(label) })
                 }
             }
-            Text("Белый список защищает от остановки в этом приложении. Блокировка сети пока недоступна. Системные компоненты и общие UID защищены автоматически.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(6.dp))
-            Text("Выберите ненужные приложения ниже: ${selectedApps.size}/${StopPolicy.MAX_TARGETS}", style = MaterialTheme.typography.bodyMedium)
-            Text("Это история, не текущая нагрузка. Выбор сбрасывается при обновлении или смене периода. Остановка действует на всё приложение и может затронуть уведомления.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (hiddenSelections > 0) {
-                Text("Скрыто фильтром: $hiddenSelections. Перед остановкой проверьте полный список в подтверждении.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Button(onClick = { pendingBatch = true }, enabled = selectedApps.isNotEmpty() && !stopping && !loading, modifier = Modifier.fillMaxWidth()) { Text("Остановить выбранные через Shizuku") }
-            if (stopping) TextButton(onClick = { stopJob?.cancel() }) { Text("Отменить оставшиеся команды") }
-            if (selectedApps.isNotEmpty() && !stopping) TextButton(onClick = { selectedApps = emptyMap() }) { Text("Очистить выбор") }
-            stopResults.forEach { result ->
-                val text = when (result.outcome) {
-                    StopOutcome.SENT -> "команда принята"
-                    StopOutcome.FAILED -> "не удалось отправить команду"
-                    StopOutcome.PROTECTED_OR_CHANGED -> "пропущено: защита или ошибка проверки"
-                }
-                Text("${result.target.label}: $text", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            notice?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
+            Text("Защита скрывает ручную настройку приложения; настройки Android не меняются.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (!loading && summary?.status == TrafficSummaryStatus.READY && shown.isEmpty() && filter == "white" && (historyQuery.isBlank() || searchResults.isNotEmpty())) {
                 Text(if (historyQuery.isNotBlank()) "Среди защищённых записей ничего не найдено." else "Защищённых записей за этот период нет.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-        }
-        if (!details && notice != null) item {
-            Text(notice!!, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
         }
         if (!loading && summary?.status == TrafficSummaryStatus.READY && summary?.apps?.isNotEmpty() == true && historyQuery.isNotBlank() && searchResults.isEmpty()) item {
             Text("По запросу ничего не найдено.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1141,35 +844,23 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
                             TextButton(onClick = {
                                 manualAppCompare = false
                                 pendingManualApp = StopTarget(app.uid, app.packageNames.single(), app.label)
-                            }, enabled = !stopping && !manualAppBusy && !dataSaverBusy) { Text("Настроить фон") }
+                            }, enabled = !manualAppBusy && !dataSaverBusy) { Text("Настроить фон") }
                         }
                     }
                 }
             } else {
             val userProtected = app.packageNames.singleOrNull()?.let { it in protectedApps } == true
             val pkg = app.packageNames.singleOrNull()
-            TrafficRow(app, userProtected, selected = pkg != null && pkg in selectedApps, enabled = !stopping,
+            TrafficRow(app, userProtected,
                 onProtection = { protect ->
-                    pkg?.let {
-                        monitor.setProtected(it, protect)
-                        protectedApps = monitor.protectedByUser()
-                        if (protect) selectedApps = selectedApps - it
-                    }
-                },
-                onSelect = { choose ->
-                    if (pkg != null && !isProtected(app)) {
-                        if (!choose) selectedApps = selectedApps - pkg
-                        else if (selectedApps.size < StopPolicy.MAX_TARGETS) selectedApps = selectedApps + (pkg to app)
-                        else notice = "Можно выбрать не более ${StopPolicy.MAX_TARGETS} приложений за раз."
-                    }
+                    pkg?.let { monitor.setProtected(it, protect); protectedApps = monitor.protectedByUser() }
                 },
                 onManualSettings = {
                     if (pkg != null && !isProtected(app) && !manualAppBusy && !dataSaverBusy) {
                         manualAppCompare = false
                         pendingManualApp = StopTarget(app.uid, pkg, app.label)
                     }
-                },
-                onStop = { pendingStop = app })
+                })
             }
         }
     }
@@ -1205,9 +896,7 @@ private fun LoadOptimizationCard(
     controller: LoadOptimizationController,
     details: Boolean,
     dataSaverStatus: DataSaverStatus,
-    globalDataSaver: Boolean?,
     dataSaverBusy: Boolean,
-    dataSaverMessage: String?,
     optimizationMessage: String?,
     optimizationRunning: Boolean,
     onOptimize: () -> Unit,
@@ -1218,7 +907,6 @@ private fun LoadOptimizationCard(
     manualAppBusy: Boolean,
     manualAppNotice: String?,
     onCancelOptimization: () -> Unit,
-    onDirectChange: (Boolean) -> Unit,
     openDataSaver: () -> Boolean,
     dataSaverLoading: Boolean,
     onRefreshDataSaver: () -> Unit
@@ -1280,20 +968,12 @@ private fun LoadOptimizationCard(
             }
             HorizontalDivider()
             DataSaverAppStatus(dataSaverStatus, dataSaverLoading, onRefreshDataSaver)
-            Text("Для всего устройства: ограничивает фон на лимитных сетях и может задержать уведомления. Улучшение не гарантировано; без Shizuku — настройки Android.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (globalDataSaver != null) Text("Экономия трафика Android: " + if (globalDataSaver) "включена" else "выключена", style = MaterialTheme.typography.titleSmall)
-            if (globalDataSaver != null) {
-                val enable = !globalDataSaver
-                Button(onClick = { onDirectChange(enable) }, enabled = !dataSaverBusy && state.phase != LoadPhase.BASELINE && state.phase != LoadPhase.CHECKING, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (dataSaverBusy) "Меняем настройку…" else if (enable) "Включить через Shizuku" else "Выключить через Shizuku")
-                }
-            }
+            Text("Для всего устройства: ограничивает фон на лимитных сетях и может задержать уведомления. Улучшение не гарантировано; настройка меняется в Android.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             OutlinedButton(onClick = { settingsUnavailable = !openDataSaver() }, enabled = !dataSaverBusy && state.phase != LoadPhase.BASELINE && state.phase != LoadPhase.CHECKING, modifier = Modifier.fillMaxWidth()) { Text("Настроить экономию трафика") }
-            dataSaverMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
             if (settingsUnavailable) Text("Не удалось открыть настройки. Найдите «Экономия трафика» в настройках Android вручную.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             if (details) {
                 Text("TCP-задержка до выбранного адреса — не скорость и не пинг игры.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("Шесть TCP-подключений к одному IP с паузой 1 секунда между попытками; требуется минимум четыре ответа. Даже такая короткая серия не отражает все будущие изменения сети. При USB-модеме проверьте загрузки на ПК. Остановка приложений доступна ниже после подтверждения и влияет на всё приложение.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Шесть TCP-подключений к одному IP с паузой 1 секунда между попытками; требуется минимум четыре ответа. Даже такая короткая серия не отражает все будущие изменения сети. При USB-модеме проверьте загрузки на ПК.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("Для сравнения скорости используйте два спидтеста в Инструменты → Замеры (от 1 до 15 МБ в зависимости от режима, плюс служебный трафик). При сворачивании текущий замер отменяется; разница доступна менее 10 минут после первого замера, если сеть и режим совпадают. Это не гарантирует непрерывность связи между замерами.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -1326,7 +1006,7 @@ private fun outsideForegroundText(app: AppTraffic): String =
     "Условно фон: " + (app.outsideForegroundBytes?.let(::formatBytes) ?: "нет данных")
 
 @Composable
-private fun TrafficRow(app: AppTraffic, userProtected: Boolean, selected: Boolean, enabled: Boolean, onProtection: (Boolean) -> Unit, onSelect: (Boolean) -> Unit, onManualSettings: () -> Unit, onStop: () -> Unit) {
+private fun TrafficRow(app: AppTraffic, userProtected: Boolean, onProtection: (Boolean) -> Unit, onManualSettings: () -> Unit) {
     Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(app.label + if (app.systemProtected || userProtected) " 🛡" else "", style = MaterialTheme.typography.titleSmall)
@@ -1337,15 +1017,8 @@ private fun TrafficRow(app: AppTraffic, userProtected: Boolean, selected: Boolea
                 if (app.systemProtected) {
                     Text("Системная защита", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
-                    TextButton(onClick = { onProtection(!userProtected) }, enabled = enabled) { Text(if (userProtected) "Убрать защиту" else "Защитить") }
-                    TextButton(onClick = onManualSettings, enabled = enabled && !userProtected) { Text("Фон") }
-                    TextButton(onClick = onStop, enabled = enabled && !userProtected) { Text("Стоп") }
-                }
-            }
-            if (!app.systemProtected && !userProtected && app.packageNames.size == 1) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = selected, onCheckedChange = onSelect, enabled = enabled)
-                    Text("Выбрать для остановки", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { onProtection(!userProtected) }) { Text(if (userProtected) "Убрать защиту" else "Защитить") }
+                    TextButton(onClick = onManualSettings, enabled = !userProtected) { Text("Фон") }
                 }
             }
         }

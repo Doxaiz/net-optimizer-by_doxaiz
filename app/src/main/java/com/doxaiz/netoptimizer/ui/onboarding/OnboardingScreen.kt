@@ -24,12 +24,10 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
-import com.doxaiz.netoptimizer.core.shizuku.ShizukuManager
 import com.doxaiz.netoptimizer.core.traffic.TrafficMonitor
 import com.doxaiz.netoptimizer.core.util.InterfaceMode
 import com.doxaiz.netoptimizer.core.util.OnboardingPrefs
 import com.doxaiz.netoptimizer.ui.home.WorkMode
-import rikka.shizuku.Shizuku
 
 /** One scrollable setup screen; every access is optional and can be changed later. */
 @Composable
@@ -40,7 +38,6 @@ fun OnboardingScreen(onDone: () -> Unit) {
     var cellAccess by remember { mutableStateOf(hasLocation(context)) }
     var locationEnabled by remember { mutableStateOf(isLocationEnabled(context)) }
     var usageAccess by remember { mutableStateOf(traffic.hasUsageAccess()) }
-    var shizukuStatus by remember { mutableStateOf(ShizukuManager.status()) }
     var message by remember { mutableStateOf<String?>(null) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
 
@@ -48,24 +45,12 @@ fun OnboardingScreen(onDone: () -> Unit) {
         cellAccess = hasLocation(context)
         locationEnabled = isLocationEnabled(context)
         usageAccess = traffic.hasUsageAccess()
-        shizukuStatus = ShizukuManager.status()
     }
     DisposableEffect(lifecycle, traffic) {
         val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) refresh() }
-        val received = Shizuku.OnBinderReceivedListener { shizukuStatus = ShizukuManager.status() }
-        val dead = Shizuku.OnBinderDeadListener { shizukuStatus = ShizukuManager.status() }
-        val permission = Shizuku.OnRequestPermissionResultListener { code, _ ->
-            if (code == 1001) shizukuStatus = ShizukuManager.status()
-        }
         lifecycle.addObserver(observer)
-        try { Shizuku.addBinderReceivedListener(received) } catch (_: Exception) { }
-        try { Shizuku.addBinderDeadListener(dead) } catch (_: Exception) { }
-        try { Shizuku.addRequestPermissionResultListener(permission) } catch (_: Exception) { }
         onDispose {
             lifecycle.removeObserver(observer)
-            try { Shizuku.removeBinderReceivedListener(received) } catch (_: Exception) { }
-            try { Shizuku.removeBinderDeadListener(dead) } catch (_: Exception) { }
-            try { Shizuku.removeRequestPermissionResultListener(permission) } catch (_: Exception) { }
         }
     }
     val locationRequest = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
@@ -117,22 +102,6 @@ fun OnboardingScreen(onDone: () -> Unit) {
                         HorizontalDivider()
                         SetupItem("Трафик приложений", "Для расхода по приложениям нужна история использования.", usageAccess) {
                             if (!traffic.openUsageAccess()) message = "Откройте доступ к истории использования в настройках Android вручную."
-                        }
-                    }
-                }
-            }
-            if (interfaceMode == InterfaceMode.EXPERT) item {
-                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Дополнительно", style = MaterialTheme.typography.titleMedium)
-                        val ready = shizukuStatus == ShizukuManager.Status.READY
-                        SetupItem("Shizuku · не обязательно", when (shizukuStatus) {
-                            ShizukuManager.Status.READY -> "Подключён. Действия — после подтверждения."
-                            ShizukuManager.Status.NO_PERMISSION -> "Запущен. Разрешите доступ."
-                            else -> "Остановка приложений и экономия трафика. Без Shizuku доступны настройки Android."
-                        }, ready, if (shizukuStatus == ShizukuManager.Status.NO_PERMISSION) "Разрешить" else "Установить или открыть") {
-                            if (shizukuStatus == ShizukuManager.Status.NO_PERMISSION) ShizukuManager.requestPermission(1001)
-                            else if (!ShizukuManager.openAppOrStore(context)) message = "Не удалось открыть Shizuku. Найдите его в магазине приложений или на GitHub."
                         }
                     }
                 }

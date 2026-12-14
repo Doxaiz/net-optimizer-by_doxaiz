@@ -64,15 +64,5 @@
                 android:resource="@xml/file_paths" />
         </provider>
 
-        <provider
-            android:name="rikka.shizuku.ShizukuProvider"
-            android:authorities="${applicationId}.shizuku"
-            android:exported="true"
-            android:multiprocess="false"
-            android:enabled="true"
-            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
-
-
-
     </application>
 </manifest>

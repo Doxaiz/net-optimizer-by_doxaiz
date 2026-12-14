@@ -21,8 +21,9 @@ FORBIDDEN = {
     "android.permission.SYSTEM_ALERT_WINDOW",
     "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
     "android.permission.RECEIVE_BOOT_COMPLETED",
+    "moe.shizuku.manager.permission.API_V23",
 }
-DISABLED_COMPONENTS = {".core.dns.DoxaizVpnService", ".core.overlay.OverlayService"}
+DISABLED_COMPONENTS = {".core.dns.DoxaizVpnService", ".core.overlay.OverlayService", "rikka.shizuku.ShizukuProvider"}
 
 
 def violations(permissions_dump, manifest_dump):

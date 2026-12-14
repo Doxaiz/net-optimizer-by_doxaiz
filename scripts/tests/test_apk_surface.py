@@ -19,6 +19,12 @@ class ApkSurfaceTest(unittest.TestCase):
         self.assertIn("SYSTEM_ALERT_WINDOW", errors[0])
         self.assertIn("OverlayService", errors[1])
 
+    def test_removed_privileged_provider_and_permission_are_rejected(self):
+        text = dump(surface["REQUIRED"] | {"moe.shizuku.manager.permission.API_V23"})
+        errors = surface["violations"](text, "provider rikka.shizuku.ShizukuProvider")
+        self.assertTrue(any("moe.shizuku.manager.permission.API_V23" in e for e in errors))
+        self.assertTrue(any("rikka.shizuku.ShizukuProvider" in e for e in errors))
+
     def test_incomplete_manifest_is_not_accepted(self):
         self.assertTrue(surface["violations"]("", ""))
         self.assertTrue(surface["violations"](dump({"android.permission.INTERNET"}), ""))

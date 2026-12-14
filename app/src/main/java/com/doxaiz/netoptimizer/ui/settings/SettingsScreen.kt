@@ -10,12 +10,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import rikka.shizuku.Shizuku
-import com.doxaiz.netoptimizer.core.shizuku.ShizukuManager
 import com.doxaiz.netoptimizer.core.util.ThemePrefs
 import com.doxaiz.netoptimizer.core.util.InterfaceMode
 import com.doxaiz.netoptimizer.ui.theme.DoxaizThemeKind
@@ -34,30 +29,7 @@ fun SettingsScreen(
         catch (_: Exception) { "—" }
     }
     var theme by remember { mutableStateOf(ThemePrefs.load(context)) }
-    var shizukuStatus by remember { mutableStateOf(ShizukuManager.status()) }
     var permissionError by remember { mutableStateOf(false) }
-    var shizukuOpenError by remember { mutableStateOf(false) }
-
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    DisposableEffect(lifecycle) {
-        fun refresh() { shizukuStatus = ShizukuManager.status() }
-        val received = Shizuku.OnBinderReceivedListener { refresh() }
-        val dead = Shizuku.OnBinderDeadListener { refresh() }
-        val permission = Shizuku.OnRequestPermissionResultListener { code, _ ->
-            if (code == 1001) refresh()
-        }
-        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) refresh() }
-        lifecycle.addObserver(observer)
-        ShizukuManager.addListener(received)
-        try { Shizuku.addBinderDeadListener(dead) } catch (_: Exception) { }
-        try { Shizuku.addRequestPermissionResultListener(permission) } catch (_: Exception) { }
-        onDispose {
-            lifecycle.removeObserver(observer)
-            ShizukuManager.removeListener(received)
-            try { Shizuku.removeBinderDeadListener(dead) } catch (_: Exception) { }
-            try { Shizuku.removeRequestPermissionResultListener(permission) } catch (_: Exception) { }
-        }
-    }
 
     LazyColumn(modifier = modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
@@ -107,39 +79,6 @@ fun SettingsScreen(
                 Column(Modifier.padding(14.dp)) {
                     Text("Фоновые функции", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text("Автосценарии и оверлей пока недоступны. Приложение не отправляет push-уведомления.", style = MaterialTheme.typography.bodySmall)
-                }
-            }
-        }
-        if (interfaceMode == InterfaceMode.EXPERT) item {
-            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-                Column(Modifier.padding(14.dp)) {
-                    Text("Доступ к системе · Shizuku", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(
-                        when (shizukuStatus) {
-                            ShizukuManager.Status.READY -> "Shizuku подключён."
-                            ShizukuManager.Status.NO_PERMISSION -> "Shizuku запущен. Разрешите доступ."
-                            ShizukuManager.Status.NOT_RUNNING -> "Shizuku не запущен. Он необязателен."
-                            ShizukuManager.Status.NOT_INSTALLED -> "Shizuku недоступен. Он необязателен."
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        when (shizukuStatus) {
-                            ShizukuManager.Status.NOT_INSTALLED -> {
-                                Button(onClick = { shizukuOpenError = !ShizukuManager.openAppOrStore(context) }) { Text("Открыть Shizuku") }
-                            }
-                            ShizukuManager.Status.NOT_RUNNING -> {
-                                OutlinedButton(onClick = { shizukuOpenError = !ShizukuManager.openAppOrStore(context) }) { Text("Открыть Shizuku") }
-                            }
-                            ShizukuManager.Status.NO_PERMISSION -> {
-                                Button(onClick = { ShizukuManager.requestPermission() }) { Text("🔓 Разрешить Shizuku") }
-                            }
-                            ShizukuManager.Status.READY -> Unit
-                        }
-                    }
-                    if (shizukuOpenError) Text("Не удалось открыть Shizuku.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 }
             }
         }
