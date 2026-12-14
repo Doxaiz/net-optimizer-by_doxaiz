@@ -71,6 +71,9 @@ try:
                           ("Главная", "ГЛАВНАЯ")]:
         tap(label)
         verify(header)
+    # Exercise the actual session start and retry while networking is disabled.
+    runpy.run_path("scripts/session-offline-check.py")["check_offline_session"](h)
+    tap("Главная")
     adb("shell", "input", "keyevent", "KEYCODE_HOME")
     time.sleep(2)
     start()
