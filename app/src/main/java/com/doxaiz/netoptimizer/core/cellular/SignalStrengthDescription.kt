@@ -20,6 +20,6 @@ internal object SignalStrengthDescription {
             SignalStrengthLevel.LOW -> "низкий"
             SignalStrengthLevel.VERY_LOW -> "очень низкий"
         }
-        return "Условный уровень RSRP: $level. Скорость и пинг по нему не определить."
+        return "Сигнал (RSRP): $level · не показатель скорости или пинга."
     }
 }

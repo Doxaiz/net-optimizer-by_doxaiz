@@ -12,7 +12,7 @@ fun main() {
         for (tech in listOf("4G", "5G")) {
             val label = SignalStrengthDescription.text(value, tech, SignalFreshnessStatus.FRESH)!!
             val expected = when { value >= -80 -> "высокий"; value >= -95 -> "умеренный"; value >= -105 -> "низкий"; else -> "очень низкий" }
-            check(label == "Условный уровень RSRP: $expected. Скорость и пинг по нему не определить.")
+            check(label == "Сигнал (RSRP): $expected · не показатель скорости или пинга.")
             check(SignalStrengthDescription.text(value, tech, SignalFreshnessStatus.STALE_POLL) == null)
             check(SignalStrengthDescription.text(value, tech, SignalFreshnessStatus.STALE_MODEM) == null)
         }

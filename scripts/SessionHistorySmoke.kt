@@ -35,14 +35,14 @@ fun main() {
     check(sessionConnectionSummary(SessionProgress()) == null)
     check(sessionConnectionSummary(SessionProgress(attempts = 1, failures = 2)) == null)
     val failedSeries = SessionProgress().addCompleted(-1, 6, 0)
-    check(sessionConnectionSummary(failedSeries) == "Успешных TCP-подключений за сессию: 0 из 6. Это не потеря пакетов.")
+    check(sessionConnectionSummary(failedSeries) == "Успешных TCP-подключений: 0 из 6 · не потеря пакетов.")
     check(sessionConnectionSummary(failedSeries.addCompleted(40, 6, 4))?.contains("4 из 12") == true)
     check(sessionConnectionSummary(SessionProgress(attempts = Long.MAX_VALUE, failures = Long.MAX_VALUE))?.contains("0 из ${Long.MAX_VALUE}") == true)
     val first = SessionProgress().addCompleted(40, 6, 6)
     check(SessionLiveSummaries.from(first)?.latest?.contains("40 мс") == true)
     check(SessionLiveSummaries.from(first)?.change == null)
-    check(SessionLiveSummaries.from(first.addCompleted(60, 6, 4))?.change?.contains("выше предыдущей на 20 мс") == true)
-    check(SessionLiveSummaries.from(first.addCompleted(30, 6, 4))?.change?.contains("ниже предыдущей на 10 мс") == true)
+    check(SessionLiveSummaries.from(first.addCompleted(60, 6, 4))?.change?.contains("К предыдущей успешной серии: +20 мс") == true)
+    check(SessionLiveSummaries.from(first.addCompleted(30, 6, 4))?.change?.contains("К предыдущей успешной серии: −10 мс") == true)
     check(SessionLiveSummaries.from(first.addCompleted(-1, 6, 0))?.latest?.contains("40 мс") == true)
     check(SessionLiveSummaries.from(SessionProgress(history = listOf(-1), sampleCount = 1)) == null)
     repeat(10_000) {
@@ -50,7 +50,7 @@ fun main() {
         val failures = if (attempts == Long.MAX_VALUE) 0 else random.nextLong().ushr(1) % (attempts + 1)
         val text = sessionConnectionSummary(SessionProgress(attempts = attempts, failures = failures))
         if (attempts == 0L) check(text == null)
-        else check(text == "Успешных TCP-подключений за сессию: ${attempts - failures} из $attempts. Это не потеря пакетов.")
+        else check(text == "Успешных TCP-подключений: ${attempts - failures} из $attempts · не потеря пакетов.")
         check(sessionConnectionSummary(SessionProgress(attempts = attempts, failures = -1)) == null)
     }
     val range = SessionInsights.historyRange((0..130).toList())!!

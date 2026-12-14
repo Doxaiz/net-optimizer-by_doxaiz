@@ -6,8 +6,8 @@ import org.junit.Test
 class SignalStrengthDescriptionTest {
     @Test fun categoryBoundariesMatchRadarAndNeverImplySpeed() {
         fun label(value: Int) = SignalStrengthDescription.text(value, "4G", SignalFreshnessStatus.FRESH)
-        assertEquals("Условный уровень RSRP: высокий. Скорость и пинг по нему не определить.", label(-80))
-        assertEquals("Условный уровень RSRP: умеренный. Скорость и пинг по нему не определить.", label(-81))
+        assertEquals("Сигнал (RSRP): высокий · не показатель скорости или пинга.", label(-80))
+        assertEquals("Сигнал (RSRP): умеренный · не показатель скорости или пинга.", label(-81))
         assertTrue(label(-95)!!.contains("умеренный"))
         assertTrue(label(-96)!!.contains("низкий"))
         assertTrue(label(-105)!!.contains("низкий"))

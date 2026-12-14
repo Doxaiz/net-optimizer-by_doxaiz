@@ -60,14 +60,14 @@ class SessionHistorySearchTest {
         compose.setContent { Column { SessionLiveProgress(progress.value) } }
         compose.onNodeWithText("Пока нет успешных серий.").assertIsDisplayed()
         compose.runOnIdle { progress.value = progress.value.addCompleted(-1, 6, 0) }
-        compose.onNodeWithText("Успешных TCP-подключений за сессию: 0 из 6. Это не потеря пакетов.").assertIsDisplayed()
+        compose.onNodeWithText("Успешных TCP-подключений: 0 из 6 · не потеря пакетов.").assertIsDisplayed()
         compose.onNodeWithText("Пока нет успешных серий.").assertIsDisplayed()
         compose.runOnIdle { progress.value = progress.value.addCompleted(40, 6, 6).addCompleted(60, 6, 4) }
-        compose.onNodeWithText("Успешных TCP-подключений за сессию: 10 из 18. Это не потеря пакетов.").assertIsDisplayed()
-        compose.onNodeWithText("Последняя успешная серия: 60 мс. Это не текущий пинг игры.").assertIsDisplayed()
-        compose.onNodeWithText("Последняя успешная серия выше предыдущей на 20 мс. Условия могли измениться.").assertIsDisplayed()
+        compose.onNodeWithText("Успешных TCP-подключений: 10 из 18 · не потеря пакетов.").assertIsDisplayed()
+        compose.onNodeWithText("Последняя успешная TCP-серия: 60 мс · не пинг игры.").assertIsDisplayed()
+        compose.onNodeWithText("К предыдущей успешной серии: +20 мс. Условия могли измениться.").assertIsDisplayed()
         compose.runOnIdle { progress.value = progress.value.addCompleted(-1, 6, 0) }
-        compose.onNodeWithText("Последняя успешная серия: 60 мс. Это не текущий пинг игры.").assertIsDisplayed()
+        compose.onNodeWithText("Последняя успешная TCP-серия: 60 мс · не пинг игры.").assertIsDisplayed()
     }
 
     @Test fun historyRangeProvidesTextWithoutInventingUnknownValues() {

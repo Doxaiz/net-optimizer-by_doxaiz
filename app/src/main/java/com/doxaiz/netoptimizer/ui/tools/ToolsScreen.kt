@@ -334,10 +334,10 @@ fun ToolsScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foregroun
                         }
                         SignalStrengthSummary(signal.rsrp, signal.networkType, freshness)
                         val freshnessText = when (freshness) {
-                            SignalFreshnessStatus.STALE_MODEM -> "Сведения от модема старше 30 секунд. Показания скрыты, звук и вибрация отключены до обновления."
-                            SignalFreshnessStatus.STALE_POLL -> "Нет свежего опроса Android. Показания скрыты, звук и вибрация отключены до обновления."
-                            SignalFreshnessStatus.UNKNOWN_MODEM_TIME -> if (signal.networkType != "—") "Время получения от модема неизвестно: показания могут быть устаревшими." else null
-                            SignalFreshnessStatus.FRESH -> "Время данных модема приблизительное; актуальность не гарантирована."
+                            SignalFreshnessStatus.STALE_MODEM -> "Данные модема старше 30 с. Сигнал скрыт; звук и вибрация отключены."
+                            SignalFreshnessStatus.STALE_POLL -> "Нет свежих данных Android. Сигнал скрыт; звук и вибрация отключены."
+                            SignalFreshnessStatus.UNKNOWN_MODEM_TIME -> if (signal.networkType != "—") "Возраст данных модема неизвестен." else null
+                            SignalFreshnessStatus.FRESH -> "Время данных модема приблизительное."
                         }
                         freshnessText?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                         if (signal.networkType != "—") SignalProvenanceNote()
@@ -462,7 +462,7 @@ fun ToolsScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foregroun
                             style = MaterialTheme.typography.headlineMedium,
                             color = if (downloadText != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Text("Скачивание · средняя скорость одного соединения", style = MaterialTheme.typography.bodySmall)
+                        Text("Скачивание · среднее одного соединения", style = MaterialTheme.typography.bodySmall)
                         speed?.let { result ->
                             val uploadText = SpeedValueFormat.mbps(result.takeIf { it.status == SpeedStatus.COMPLETED }?.uploadMbps)
                             Text("Отдача: ${uploadText?.let { "$it Мбит/с" } ?: "нет данных"}", style = MaterialTheme.typography.bodyMedium, color = if (uploadText != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
@@ -471,7 +471,7 @@ fun ToolsScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foregroun
                                 SpeedStatus.NETWORK_CHANGED -> "Мобильная сеть изменилась или пропала; результат сброшен."
                                 SpeedStatus.LOW_BATTERY -> "Тест остановлен: заряд ниже 20% или недоступен."
                                 SpeedStatus.BUSY -> "Предыдущие замеры ещё завершаются. Подождите; если ошибка не исчезнет, перезапустите приложение."
-                                SpeedStatus.COMPLETED -> if (displayStatus != SpeedDisplayStatus.COMPLETE) "Не все замеры удались: сервер недоступен, ответ неполный или истекло время." else "Скорость зависит от сервера, сигнала и загрузки сети."
+                                SpeedStatus.COMPLETED -> if (displayStatus != SpeedDisplayStatus.COMPLETE) "Не все замеры удались. Попробуйте ещё раз." else "Скорость зависит от сервера и сети."
                             }
                             Text(message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             result.mode?.let { Text("Режим замера: ${it.label.lowercase()}.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -490,8 +490,8 @@ fun ToolsScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foregroun
                         }
                         if (speedError) Text("Не удалось выполнить тест. Попробуйте позже.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                         SpeedModeSelector(speedMode, enabled = !speedTesting, onSelect = { speedMode = it })
-                        Text("До ${speedMode.payloadMegabytes} МБ плюс служебный трафик. При сворачивании тест останавливается.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        if (speedMode != SpeedTestMode.FULL) Text("Короткий тест может быть менее точным, особенно на быстрой сети.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Плюс служебный трафик. В фоне тест остановится.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (speedMode != SpeedTestMode.FULL) Text("Короткий тест может быть менее точным.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         if (details) Text("Cloudflare: ↓ ${speedMode.payloadLabel(speedMode.downloadBytes)} · ↑ ${speedMode.payloadLabel(speedMode.uploadBytes)}. Время соединения и ответа сервера входит в результат.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(Modifier.height(8.dp))
                         Button(
@@ -522,7 +522,6 @@ fun ToolsScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foregroun
                             modifier = Modifier.fillMaxWidth()
                         ) { Text(if (speedTesting) "⏳ Тестирую…" else "▶ Запустить спидтест") }
                         if (speedTesting) {
-                            Text("Выполняем замер…", style = MaterialTheme.typography.bodySmall)
                             LinearProgressIndicator(Modifier.fillMaxWidth())
                             TextButton(onClick = { speedJob?.cancel() }) { Text("Остановить спидтест") }
                         }

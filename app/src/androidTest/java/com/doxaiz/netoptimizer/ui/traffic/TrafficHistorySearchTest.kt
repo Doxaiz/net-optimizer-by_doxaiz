@@ -85,7 +85,7 @@ class TrafficHistorySearchTest {
                 Column { MobileLoadGuidance(details.value) }
             }
         }
-        compose.onNodeWithText("Пики — средние за интервалы, которые могут различаться, не мгновенная скорость. Это общий мобильный трафик, не скорость тарифа или отдельного приложения.").assertIsDisplayed()
+        compose.onNodeWithText("Пики — среднее за интервалы. Это общий трафик, не скорость тарифа и не расход приложения.").assertIsDisplayed()
         compose.onNodeWithText("Раздача может учитываться по-разному. Причина изменений неизвестна; при всплеске приостановите ненужные загрузки и повторите замер.").assertDoesNotExist()
         compose.runOnIdle { details.value = true }
         compose.onNodeWithText("Раздача может учитываться по-разному. Причина изменений неизвестна; при всплеске приостановите ненужные загрузки и повторите замер.").assertIsDisplayed()

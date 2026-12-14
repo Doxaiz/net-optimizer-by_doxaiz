@@ -11,11 +11,11 @@ internal object SessionLiveSummaries {
         val delta = if (progress.sampleCount >= 2 && previous != null) latest.toLong() - previous.toLong() else null
         val change = when {
             delta == null -> null
-            delta == 0L -> "Две последние успешные серии: одинаковая средняя задержка."
-            delta < 0L -> "Последняя успешная серия ниже предыдущей на ${-delta} мс."
-            else -> "Последняя успешная серия выше предыдущей на $delta мс."
+            delta == 0L -> "Две успешные серии: одинаковая задержка."
+            delta < 0L -> "К предыдущей успешной серии: −${-delta} мс."
+            else -> "К предыдущей успешной серии: +$delta мс."
         }
-        return SessionLiveSummary("Последняя успешная серия: $latest мс. Это не текущий пинг игры.", change)
+        return SessionLiveSummary("Последняя успешная TCP-серия: $latest мс · не пинг игры.", change)
     }
 }
 
@@ -24,5 +24,5 @@ internal fun sessionConnectionSummary(progress: SessionProgress): String? {
     val attempts = progress.attempts
     val failures = progress.failures
     if (attempts <= 0 || failures < 0 || failures > attempts) return null
-    return "Успешных TCP-подключений за сессию: ${attempts - failures} из $attempts. Это не потеря пакетов."
+    return "Успешных TCP-подключений: ${attempts - failures} из $attempts · не потеря пакетов."
 }

@@ -20,7 +20,7 @@ class SignalMissingGuidanceTest {
     @Test fun signalLevelIsHiddenWhenDataBecomesStale() {
         val status = mutableStateOf(SignalFreshnessStatus.FRESH)
         compose.setContent { Column { SignalStrengthSummary(-110, "4G", status.value) } }
-        val text = "Условный уровень RSRP: очень низкий. Скорость и пинг по нему не определить."
+        val text = "Сигнал (RSRP): очень низкий · не показатель скорости или пинга."
         compose.onNodeWithText(text).assertIsDisplayed()
         compose.runOnIdle { status.value = SignalFreshnessStatus.STALE_POLL }
         compose.onNodeWithText(text).assertDoesNotExist()

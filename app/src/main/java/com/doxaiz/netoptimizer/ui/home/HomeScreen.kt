@@ -250,7 +250,7 @@ fun HomeScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foreground
 
     LazyColumn(state = listState, modifier = modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
-            SectionHeader("ГЛАВНАЯ", "Состояние мобильного подключения и быстрая проверка")
+            SectionHeader("ГЛАВНАЯ", "Мобильная сеть")
         }
         item {
             HeroPanel(
@@ -264,14 +264,8 @@ fun HomeScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foreground
                 valueColor = if (validSignal) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                 accent = if (validSignal) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    StatusPill(
-                        if (validSignal) "Сигнал получен" else "Нет данных о соте",
-                        if (validSignal) PillTone.GOOD else PillTone.NEUTRAL
-                    )
-                    if (signal.networkType != "—" && signal.networkType.isNotBlank()) {
-                        StatusPill(signal.networkType, PillTone.NEUTRAL)
-                    }
+                if (signal.networkType != "—" && signal.networkType.isNotBlank()) {
+                    StatusPill(signal.networkType, PillTone.NEUTRAL)
                 }
                 if (validSignal) Text(SignalProvenance.NOTICE, style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)

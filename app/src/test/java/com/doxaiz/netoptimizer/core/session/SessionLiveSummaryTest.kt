@@ -14,16 +14,16 @@ class SessionLiveSummaryTest {
 
     @Test fun latestIsHistoricalAndChangeRequiresTwoSuccessfulSeries() {
         val first = SessionProgress().addCompleted(40, 6, 6)
-        assertEquals("Последняя успешная серия: 40 мс. Это не текущий пинг игры.", SessionLiveSummaries.from(first)!!.latest)
+        assertEquals("Последняя успешная TCP-серия: 40 мс · не пинг игры.", SessionLiveSummaries.from(first)!!.latest)
         assertNull(SessionLiveSummaries.from(first)!!.change)
-        assertTrue(SessionLiveSummaries.from(first.addCompleted(60, 6, 4))!!.change!!.contains("выше предыдущей на 20 мс"))
-        assertTrue(SessionLiveSummaries.from(first.addCompleted(30, 6, 4))!!.change!!.contains("ниже предыдущей на 10 мс"))
+        assertTrue(SessionLiveSummaries.from(first.addCompleted(60, 6, 4))!!.change!!.contains("К предыдущей успешной серии: +20 мс"))
+        assertTrue(SessionLiveSummaries.from(first.addCompleted(30, 6, 4))!!.change!!.contains("К предыдущей успешной серии: −10 мс"))
         assertTrue(SessionLiveSummaries.from(first.addCompleted(40, 6, 4))!!.change!!.contains("одинаковая"))
     }
 
     @Test fun failedSeriesDoNotBecomeZeroOrEraseLastSuccess() {
         val p = SessionProgress().addCompleted(40, 6, 6).addCompleted(-1, 6, 0)
-        assertEquals("Последняя успешная серия: 40 мс. Это не текущий пинг игры.", SessionLiveSummaries.from(p)!!.latest)
+        assertEquals("Последняя успешная TCP-серия: 40 мс · не пинг игры.", SessionLiveSummaries.from(p)!!.latest)
         assertNull(SessionLiveSummaries.from(p)!!.change)
     }
     @Test fun completedConnectionsIncludeFailedSeriesAndRejectInvalidCounts() {
@@ -32,10 +32,10 @@ class SessionLiveSummaryTest {
         assertNull(sessionConnectionSummary(SessionProgress(attempts = 2, failures = -1)))
         assertNull(sessionConnectionSummary(SessionProgress(attempts = 2, failures = 3)))
         val failed = SessionProgress().addCompleted(-1, 6, 0)
-        assertEquals("Успешных TCP-подключений за сессию: 0 из 6. Это не потеря пакетов.", sessionConnectionSummary(failed))
+        assertEquals("Успешных TCP-подключений: 0 из 6 · не потеря пакетов.", sessionConnectionSummary(failed))
         val mixed = failed.addCompleted(25, 6, 4)
-        assertEquals("Успешных TCP-подключений за сессию: 4 из 12. Это не потеря пакетов.", sessionConnectionSummary(mixed))
-        assertEquals("Успешных TCP-подключений за сессию: ${Long.MAX_VALUE} из ${Long.MAX_VALUE}. Это не потеря пакетов.",
+        assertEquals("Успешных TCP-подключений: 4 из 12 · не потеря пакетов.", sessionConnectionSummary(mixed))
+        assertEquals("Успешных TCP-подключений: ${Long.MAX_VALUE} из ${Long.MAX_VALUE} · не потеря пакетов.",
             sessionConnectionSummary(SessionProgress(attempts = Long.MAX_VALUE)))
     }
 

@@ -44,7 +44,7 @@ class SignalHistoryCardTest {
 
     @Test fun signalSourceDoesNotImplyTheDataSimWasIdentified() {
         compose.setContent { SignalProvenanceNote() }
-        compose.onNodeWithText("Одна из зарегистрированных сот. При нескольких SIM она может не относиться к мобильным данным.").assertIsDisplayed()
+        compose.onNodeWithText("Зарегистрированная сота; SIM мобильных данных может отличаться.").assertIsDisplayed()
     }
 
     @Test fun unknownMeasurementAgeIsVisibleToTheUser() {
