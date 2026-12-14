@@ -12,6 +12,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.doxaiz.netoptimizer.core.traffic.MobileRate
+import com.doxaiz.netoptimizer.core.traffic.VisibleTrafficTotals
 import com.doxaiz.netoptimizer.core.net.NetworkConditions
 import com.doxaiz.netoptimizer.core.net.NetworkConditionSnapshot
 import com.doxaiz.netoptimizer.core.traffic.MobileRateObservation
@@ -54,6 +55,15 @@ class TrafficHistorySearchTest {
         compose.runOnIdle { assertEquals("", query.value) }
         compose.onNodeWithText("Очистить поиск").assertDoesNotExist()
     }
+    @Test fun visibleHistoryTotalsAndUnavailableTotalsStayDistinct() {
+        val totals = mutableStateOf<VisibleTrafficTotals?>(VisibleTrafficTotals(2, 15, 9))
+        compose.setContent { TrafficVisibleSummary(totals.value) }
+        compose.onNodeWithText("Видимых записей: 2 · ↓ 15 Б · ↑ 9 Б").assertIsDisplayed()
+        compose.runOnIdle { totals.value = null }
+        compose.onNodeWithText("Сумма видимых записей недоступна.").assertIsDisplayed()
+        compose.onNodeWithText("Видимых записей: 2 · ↓ 15 Б · ↑ 9 Б").assertDoesNotExist()
+    }
+
     @Test fun staleMobileRateDoesNotLookLikeZeroTraffic() {
         val now = mutableStateOf(10_000L)
         val observation = MobileRateObservation(MobileRate(0.0, 0.0), 10_000)

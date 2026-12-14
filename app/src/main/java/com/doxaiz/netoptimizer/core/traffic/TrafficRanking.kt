@@ -3,7 +3,22 @@ package com.doxaiz.netoptimizer.core.traffic
 /** Historical ranking is descriptive, never a claim of current activity or causation. */
 internal enum class TrafficSort { TOTAL, RECEIVED, SENT, OUTSIDE_FOREGROUND }
 
+/** Aggregate only displayed UID rows; invalid or overflowed input is unknown, not zero. */
+internal data class VisibleTrafficTotals(val count: Int, val received: Long, val sent: Long)
+
 internal object TrafficRanking {
+    fun visibleTotals(apps: List<AppTraffic>): VisibleTrafficTotals? {
+        var received = 0L
+        var sent = 0L
+        for (app in apps) {
+            if (app.rxBytes < 0 || app.txBytes < 0 || app.rxBytes == Long.MAX_VALUE || app.txBytes == Long.MAX_VALUE ||
+                received >= Long.MAX_VALUE - app.rxBytes || sent >= Long.MAX_VALUE - app.txBytes) return null
+            received += app.rxBytes
+            sent += app.txBytes
+        }
+        return VisibleTrafficTotals(apps.size, received, sent)
+    }
+
     /** Local history filter. Shared UID rows match any of their package names. */
     fun search(apps: List<AppTraffic>, query: String): List<AppTraffic> {
         val term = query.trim()

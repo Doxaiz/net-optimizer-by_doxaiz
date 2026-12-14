@@ -68,6 +68,7 @@ import com.doxaiz.netoptimizer.core.traffic.TrafficSummary
 import com.doxaiz.netoptimizer.core.traffic.TrafficSummaryStatus
 import com.doxaiz.netoptimizer.core.traffic.TrafficPeriod
 import com.doxaiz.netoptimizer.core.traffic.TrafficRanking
+import com.doxaiz.netoptimizer.core.traffic.VisibleTrafficTotals
 import com.doxaiz.netoptimizer.core.traffic.TrafficSort
 import com.doxaiz.netoptimizer.core.traffic.TrafficWindow
 import com.doxaiz.netoptimizer.core.traffic.LoadComparison
@@ -122,6 +123,14 @@ internal fun TrafficHistorySearch(query: String, resultCount: Int, onQueryChange
         Text("Совпадений в истории: $resultCount", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         TextButton(onClick = { onQueryChange("") }) { Text("Очистить поиск") }
     }
+}
+
+/** These are historical UID rows currently displayed, not the device total or current traffic. */
+@Composable
+internal fun TrafficVisibleSummary(totals: VisibleTrafficTotals?) {
+    val text = if (totals == null) "Сумма видимых записей недоступна."
+        else "Видимых записей: ${totals.count} · ↓ ${formatBytes(totals.received)} · ↑ ${formatBytes(totals.sent)}"
+    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable
@@ -416,7 +425,9 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
     val ranked = remember(summary?.apps, trafficSort) { TrafficRanking.sort(summary?.apps.orEmpty(), trafficSort) }
     val searchResults = remember(ranked, historyQuery) { TrafficRanking.search(ranked, historyQuery) }
     val shown = remember(searchResults, filter, protectedApps) { searchResults.filter { filter == "all" || isProtected(it) } }
-    val hiddenSelections = remember(selectedApps, shown) { TrafficRanking.hiddenSelectionCount(selectedApps.keys, shown) }
+    val visible = if (details) shown else searchResults
+    val visibleTotals = remember(visible) { TrafficRanking.visibleTotals(visible) }
+    val hiddenSelections = remember(selectedApps, visible) { TrafficRanking.hiddenSelectionCount(selectedApps.keys, visible) }
 
     fun stopSelected() {
         if (stopping) return
@@ -1046,7 +1057,10 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
                             Text("Скачивание и отдача — история за период, а не активность сейчас. Условно фон — расход, не отнесённый Android к foreground, не точный фон; данные могут запаздывать.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         if (apps.isNotEmpty() || historyQuery.isNotBlank()) {
-                            TrafficHistorySearch(historyQuery, searchResults.size) { historyQuery = it }
+                            TrafficHistorySearch(historyQuery, visible.size) { historyQuery = it }
+                        }
+                        if ((historyQuery.isNotBlank() || (details && filter == "white")) && visible.isNotEmpty()) {
+                            TrafficVisibleSummary(visibleTotals)
                         }
                     }
                     when {
@@ -1098,7 +1112,7 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
         if (!loading && summary?.status == TrafficSummaryStatus.READY && summary?.apps?.isNotEmpty() == true && historyQuery.isNotBlank() && searchResults.isEmpty()) item {
             Text("По запросу ничего не найдено.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        items(if (details) shown else searchResults, key = { it.uid }) { app ->
+        items(visible, key = { it.uid }) { app ->
             if (!details) {
                 Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
                     Column(Modifier.padding(12.dp)) {

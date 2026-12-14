@@ -51,6 +51,17 @@ class TrafficRankingTest {
         assertEquals(0, TrafficRanking.hiddenSelectionCount(emptySet(), emptyList()))
     }
 
+    @Test fun visibleTotalsCountUidRowsAndRejectInvalidOrOverflowedValues() {
+        val rows = listOf(AppTraffic(1, "One", listOf("a"), 10, 2, false),
+            AppTraffic(2, "Shared", listOf("b", "c"), 5, 7, true))
+        assertEquals(VisibleTrafficTotals(2, 15, 9), TrafficRanking.visibleTotals(rows))
+        assertEquals(VisibleTrafficTotals(0, 0, 0), TrafficRanking.visibleTotals(emptyList()))
+        assertEquals(null, TrafficRanking.visibleTotals(listOf(rows[0].copy(rxBytes = -1))))
+        assertEquals(null, TrafficRanking.visibleTotals(listOf(rows[0].copy(txBytes = Long.MAX_VALUE))))
+        assertEquals(null, TrafficRanking.visibleTotals(listOf(rows[0].copy(rxBytes = Long.MAX_VALUE - 1), rows[1])))
+        assertEquals(VisibleTrafficTotals(1, 5, 7), TrafficRanking.visibleTotals(TrafficRanking.search(rows, "shared")))
+    }
+
     @Test fun unavailableStateComesAfterKnownZeroAndKnownNonzero() {
         val apps = listOf(app(4, 1000, null), app(3, 100, 0), app(2, 40, 20), app(1, 50, 20))
         assertEquals(listOf(1, 2, 3, 4), TrafficRanking.sort(apps, TrafficSort.OUTSIDE_FOREGROUND).map { it.uid })
