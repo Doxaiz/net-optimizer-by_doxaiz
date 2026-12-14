@@ -17,13 +17,17 @@ import com.doxaiz.netoptimizer.core.net.CellularNetwork
 import com.doxaiz.netoptimizer.core.net.PingTarget
 import com.doxaiz.netoptimizer.core.net.PingTester
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.UUID
 
-enum class SessionPhase { RESTORING, RECOVERY_ERROR, IDLE, RUNNING, PAUSED, SAVING, DELETING }
+enum class SessionPhase { RESTORING, RECOVERY_ERROR, IDLE, STARTING, RUNNING, PAUSED, SAVING, DELETING }
 
 data class SessionUiState(
     val phase: SessionPhase = SessionPhase.IDLE,
@@ -34,6 +38,11 @@ data class SessionUiState(
     val startedAt: Long = 0,
     val message: String = ""
 )
+
+private sealed interface SessionStartResult {
+    data class Ready(val guard: SessionNetworkGuard<Network>) : SessionStartResult
+    data class Unavailable(val message: String) : SessionStartResult
+}
 
 /** Lives above tab screens. Work is suspended when its host activity stops. */
 class SessionController(
@@ -49,7 +58,9 @@ class SessionController(
     private var tickerJob: Job? = null
     private var recoveryJob: Job? = null
     private var networkGuard: SessionNetworkGuard<Network>? = null
-    private var networkCallback: ConnectivityManager.NetworkCallback? = null
+    private var registration: SessionRegistrationRunner.Handle<SessionStartResult>? = null
+    private var startJob: Job? = null
+    private var startPrevious: SessionUiState? = null
 
     init { restoreDraft() }
 
@@ -91,50 +102,115 @@ class SessionController(
 
     fun startOrResume(mode: String) {
         if (state.phase != SessionPhase.IDLE && state.phase != SessionPhase.PAUSED) return
-        val network = CellularNetwork.active(context)
-        if (network == null) {
-            state = state.copy(message = "Подключите мобильный интернет.")
-            return
-        }
-        if (!CellularNetwork.batteryOk(context)) {
-            state = state.copy(message = "Для замера нужен заряд не ниже 20% и доступные данные батареи.")
-            return
-        }
-        val manager = try { context.getSystemService(ConnectivityManager::class.java) } catch (_: Exception) { null }
-        if (manager == null) {
-            state = state.copy(message = "Не удалось отслеживать мобильную сеть.")
-            return
-        }
-        val guard = SessionNetworkGuard(network)
-        fun changed() {
-            scope.launch {
-                if (networkGuard === guard && state.phase == SessionPhase.RUNNING && guard.wasChanged()) {
-                    pause("Сессия приостановлена: мобильная сеть недоступна или изменилась.")
+        val previous = state
+        startPrevious = previous
+        state = previous.copy(phase = SessionPhase.STARTING, message = "Подготавливаем замер…")
+        val appContext = context.applicationContext
+        val task = scope.launch(start = CoroutineStart.LAZY) {
+            var handle: SessionRegistrationRunner.Handle<SessionStartResult>? = null
+            var transferred = false
+            try {
+                handle = SessionRegistrations.runner.start { publish ->
+                    val network = CellularNetwork.active(appContext)
+                    currentCoroutineContext().ensureActive()
+                    if (network == null) {
+                        publish(SessionStartResult.Unavailable("Подключите мобильный интернет."))
+                        return@start
+                    }
+                    val battery = CellularNetwork.batteryOk(appContext)
+                    currentCoroutineContext().ensureActive()
+                    if (!battery) {
+                        publish(SessionStartResult.Unavailable("Для замера нужен заряд не ниже 20% и доступные данные батареи."))
+                        return@start
+                    }
+                    val manager = appContext.getSystemService(ConnectivityManager::class.java)
+                    currentCoroutineContext().ensureActive()
+                    if (manager == null) {
+                        publish(SessionStartResult.Unavailable("Не удалось отслеживать мобильную сеть."))
+                        return@start
+                    }
+                    val guard = SessionNetworkGuard(network)
+                    fun changed() {
+                        scope.launch {
+                            if (networkGuard === guard && state.phase == SessionPhase.RUNNING && guard.wasChanged()) {
+                                pause("Сессия приостановлена: мобильная сеть недоступна или изменилась.")
+                            }
+                        }
+                    }
+                    val callback = object : ConnectivityManager.NetworkCallback() {
+                        override fun onAvailable(available: Network) { guard.available(available); changed() }
+                        override fun onLost(lost: Network) { guard.lost(lost); changed() }
+                        override fun onCapabilitiesChanged(current: Network, caps: NetworkCapabilities) {
+                            guard.capabilities(current, CellularNetwork.isDirectCellular(caps))
+                            changed()
+                        }
+                    }
+                    try {
+                        manager.registerDefaultNetworkCallback(callback)
+                    } catch (e: CancellationException) { throw e }
+                    catch (_: Exception) {
+                        publish(SessionStartResult.Unavailable("Не удалось отслеживать мобильную сеть. Попробуйте ещё раз."))
+                        return@start
+                    }
+                    try {
+                        currentCoroutineContext().ensureActive()
+                        val current = CellularNetwork.active(appContext)
+                        currentCoroutineContext().ensureActive()
+                        if (!guard.valid(current)) {
+                            publish(SessionStartResult.Unavailable("Мобильная сеть изменилась. Попробуйте ещё раз."))
+                            return@start
+                        }
+                        publish(SessionStartResult.Ready(guard))
+                        awaitCancellation()
+                    } finally {
+                        try { manager.unregisterNetworkCallback(callback) } catch (_: Exception) { }
+                    }
+                }
+                if (handle == null) {
+                    state = previous.copy(message = "Предыдущая сессия ещё завершается. Подождите или перезапустите приложение.")
+                    return@launch
+                }
+                when (val result = handle.awaitReady(SessionRegistrations.START_TIMEOUT_MS)) {
+                    SessionRegistrationResult.Failed -> state = previous.copy(message = "Не удалось подготовить сессию. Попробуйте ещё раз.")
+                    SessionRegistrationResult.TimedOut -> state = previous.copy(message = "Подготовка сессии не завершилась вовремя. Попробуйте позже.")
+                    is SessionRegistrationResult.Ready -> when (val prepared = result.value) {
+                        is SessionStartResult.Unavailable -> state = previous.copy(message = prepared.message)
+                        is SessionStartResult.Ready -> {
+                            if (prepared.guard.wasChanged()) {
+                                state = previous.copy(message = "Мобильная сеть изменилась. Попробуйте ещё раз.")
+                            } else {
+                                registration = handle
+                                networkGuard = prepared.guard
+                                transferred = true
+                                try {
+                                    beginRunning(mode, previous.phase == SessionPhase.IDLE, prepared.guard)
+                                    startPrevious = null
+                                } catch (_: Exception) {
+                                    transferred = false
+                                    probeJob?.cancel(); probeJob = null
+                                    tickerJob?.cancel(); tickerJob = null
+                                    registration = null; networkGuard = null
+                                    state = previous.copy(message = "Не удалось начать сессию. Попробуйте ещё раз.")
+                                }
+                            }
+                        }
+                    }
+                }
+            } finally {
+                if (!transferred) handle?.close()
+                // A cancelled older attempt must never reset a newer attempt's state.
+                if (startJob === currentCoroutineContext()[Job]) {
+                    if (state.phase == SessionPhase.STARTING) state = previous.copy(message = "Запуск сессии отменён.")
+                    startJob = null
+                    startPrevious = null
                 }
             }
         }
-        val callback = object : ConnectivityManager.NetworkCallback() {
-            override fun onAvailable(available: Network) { guard.available(available); changed() }
-            override fun onLost(lost: Network) { guard.lost(lost); changed() }
-            override fun onCapabilitiesChanged(current: Network, caps: NetworkCapabilities) {
-                guard.capabilities(current, CellularNetwork.isDirectCellular(caps))
-                changed()
-            }
-        }
-        try {
-            manager.registerDefaultNetworkCallback(callback)
-        } catch (_: Exception) {
-            state = state.copy(message = "Не удалось отслеживать мобильную сеть. Попробуйте ещё раз.")
-            return
-        }
-        if (!guard.valid(CellularNetwork.active(context))) {
-            try { manager.unregisterNetworkCallback(callback) } catch (_: Exception) { }
-            state = state.copy(message = "Мобильная сеть изменилась. Попробуйте ещё раз.")
-            return
-        }
-        networkGuard = guard
-        networkCallback = callback
-        val isNew = state.phase == SessionPhase.IDLE
+        startJob = task
+        task.start()
+    }
+
+    private fun beginRunning(mode: String, isNew: Boolean, guard: SessionNetworkGuard<Network>) {
         val newProgress = (if (isNew) SessionProgress() else state.progress).resume(SystemClock.elapsedRealtime())
         val randomId = UUID.randomUUID().mostSignificantBits or Long.MIN_VALUE
         state = state.copy(phase = SessionPhase.RUNNING, progress = newProgress,
@@ -146,7 +222,7 @@ class SessionController(
         val tester = PingTester(context)
         val appContext = context.applicationContext
         val checks = BoundedSessionRuntimeChecks.checks
-        probeJob = scope.launch {
+        probeJob = scope.launch(start = CoroutineStart.LAZY) {
             val dnsRetry = SessionDnsRetry()
             while (true) {
                 if (!checks.sameNetwork(guard) { CellularNetwork.active(appContext) }) {
@@ -216,7 +292,7 @@ class SessionController(
                 delay(waitMs)
             }
         }
-        tickerJob = scope.launch {
+        tickerJob = scope.launch(start = CoroutineStart.LAZY) {
             var ticks = 0
             while (true) {
                 if (!checks.sameNetwork(guard) { CellularNetwork.active(appContext) }) {
@@ -234,6 +310,9 @@ class SessionController(
                 delay(1000)
             }
         }
+        // Both references must exist before a synchronous busy result can pause the session.
+        probeJob?.start()
+        tickerJob?.start()
     }
 
     private fun checkpoint() {
@@ -247,14 +326,18 @@ class SessionController(
     }
 
     fun pause(reason: String = "Сессия на паузе.") {
+        if (state.phase == SessionPhase.STARTING) {
+            val previous = startPrevious ?: SessionUiState()
+            startPrevious = null
+            startJob?.cancel(); startJob = null
+            state = previous.copy(message = "Запуск сессии отменён.")
+            return
+        }
         if (state.phase != SessionPhase.RUNNING) return
         probeJob?.cancel(); probeJob = null
         tickerJob?.cancel(); tickerJob = null
         networkGuard = null
-        networkCallback?.let { callback ->
-            try { context.getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(callback) } catch (_: Exception) { }
-        }
-        networkCallback = null
+        registration?.close(); registration = null
         val progress = state.progress.pause(SystemClock.elapsedRealtime())
         state = state.copy(phase = SessionPhase.PAUSED, progress = progress, seconds = progress.elapsedMs / 1000, message = reason)
         checkpoint()
@@ -317,6 +400,6 @@ class SessionController(
 
     fun dispose() {
         pause("Сессия на паузе: экран закрыт.")
-        probeJob?.cancel(); tickerJob?.cancel(); recoveryJob?.cancel()
+        probeJob?.cancel(); tickerJob?.cancel(); recoveryJob?.cancel(); startJob?.cancel(); registration?.close()
     }
 }

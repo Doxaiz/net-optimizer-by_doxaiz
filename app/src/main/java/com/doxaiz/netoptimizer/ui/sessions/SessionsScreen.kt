@@ -135,6 +135,7 @@ fun SessionsScreen(modifier: Modifier = Modifier, controller: SessionController,
                         SessionPhase.RESTORING -> "ВОССТАНОВЛЕНИЕ"
                         SessionPhase.RECOVERY_ERROR -> "ЧЕРНОВИК НЕДОСТУПЕН"
                         SessionPhase.IDLE -> "РУЧНАЯ СЕССИЯ"
+                        SessionPhase.STARTING -> "ПОДГОТОВКА"
                         SessionPhase.RUNNING -> "ИДЁТ ЗАМЕР"
                         SessionPhase.PAUSED -> "НА ПАУЗЕ"
                         SessionPhase.SAVING -> "СОХРАНЕНИЕ"
@@ -154,6 +155,10 @@ fun SessionsScreen(modifier: Modifier = Modifier, controller: SessionController,
                                 OutlinedButton(onClick = { controller.stopAndSave(foregroundSinceMs) }, modifier = Modifier.fillMaxWidth()) { Text("Остановить и сохранить") }
                                 TextButton(onClick = { confirmDiscard = true }, modifier = Modifier.fillMaxWidth()) { Text("Удалить черновик") }
                             }
+                        }
+                        SessionPhase.STARTING -> {
+                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                            TextButton(onClick = { controller.pause() }, modifier = Modifier.fillMaxWidth()) { Text("Отменить запуск") }
                         }
                         SessionPhase.RUNNING -> {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
