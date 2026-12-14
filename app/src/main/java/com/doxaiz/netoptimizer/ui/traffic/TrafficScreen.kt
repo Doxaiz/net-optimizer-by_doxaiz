@@ -83,6 +83,7 @@ import com.doxaiz.netoptimizer.core.traffic.OneTapOptimization
 import com.doxaiz.netoptimizer.core.traffic.OneTapOperations
 import com.doxaiz.netoptimizer.core.traffic.OneTapResult
 import com.doxaiz.netoptimizer.core.traffic.DataSaver
+import com.doxaiz.netoptimizer.core.traffic.BoundedDataSaverStatusReads
 import com.doxaiz.netoptimizer.core.traffic.DataSaverStatus
 import com.doxaiz.netoptimizer.core.traffic.saturatedAdd
 import com.doxaiz.netoptimizer.ui.theme.AccentCyan
@@ -189,7 +190,8 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
     val scope = rememberCoroutineScope()
     val optimizer = remember(monitor, scope) { LoadOptimizationController(context.applicationContext, scope) }
     val dataSaver = remember(context) { DataSaver(context.applicationContext) }
-    var dataSaverStatus by remember(dataSaver) { mutableStateOf(dataSaver.status()) }
+    var dataSaverStatus by remember(dataSaver) { mutableStateOf(DataSaverStatus.UNKNOWN) }
+    var dataSaverRefresh by remember(dataSaver) { mutableLongStateOf(0L) }
     var shizukuReady by remember { mutableStateOf(ShizukuManager.isReady()) }
     var globalDataSaver by remember { mutableStateOf<Boolean?>(null) }
     var pendingDataSaver by remember { mutableStateOf<Boolean?>(null) }
@@ -227,7 +229,7 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
         if (awaitingManualSettings) {
             awaitingManualSettings = false
             manualSettingsReturned = true
-            dataSaverStatus = dataSaver.status()
+            dataSaverRefresh++
             optimizer.onStart()
             optimizationMessage = "Вернулись из настроек. Проверьте, включили ли вы экономию трафика."
         }
@@ -241,6 +243,15 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
         }
     }
     var foreground by remember(lifecycle) { mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) }
+    LaunchedEffect(dataSaver, foreground, dataSaverRefresh) {
+        dataSaverStatus = DataSaverStatus.UNKNOWN
+        if (foreground) {
+            val request = dataSaverRefresh
+            val result = BoundedDataSaverStatusReads.reads.read { dataSaver.status() }
+            // A newer refresh can be requested before this effect is cancelled by recomposition.
+            if (foreground && request == dataSaverRefresh) dataSaverStatus = result
+        }
+    }
     var rateObservation by remember { mutableStateOf<MobileRateObservation?>(null) }
     var rateClock by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
     var history by remember { mutableStateOf<List<MobileRate>>(emptyList()) }
@@ -324,7 +335,7 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
     DisposableEffect(lifecycle, optimizer, dataSaver) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_START -> { foreground = true; dataSaverStatus = dataSaver.status(); shizukuReady = ShizukuManager.isReady(); optimizer.onStart() }
+                Lifecycle.Event.ON_START -> { foreground = true; dataSaverRefresh++; shizukuReady = ShizukuManager.isReady(); optimizer.onStart() }
                 Lifecycle.Event.ON_STOP -> {
                     foreground = false
                     if (loadMeasuring) {
@@ -567,7 +578,7 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
                     override suspend fun enableDataSaver() = ShizukuManager.setDataSaver(true)
                 })
                 globalDataSaver = ShizukuManager.globalDataSaverEnabled()
-                dataSaverStatus = dataSaver.status()
+                dataSaverRefresh++
                 when (result) {
                     OneTapResult.ENABLED -> {
                         if (!compare) {
@@ -845,7 +856,7 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
                             }
                         }
                         globalDataSaver = observed
-                        dataSaverStatus = dataSaver.status()
+                        dataSaverRefresh++
                         shizukuReady = ShizukuManager.isReady()
                         dataSaverMessage = if (sent && observed == enable) {
                             if (enable) "Экономия трафика включена." else "Экономия трафика выключена."
@@ -854,7 +865,7 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
                         throw e
                     } catch (_: Exception) {
                         globalDataSaver = null
-                        dataSaverStatus = dataSaver.status()
+                        dataSaverRefresh++
                         dataSaverMessage = "Не удалось подтвердить изменение. Проверьте системные настройки."
                     } finally { dataSaverBusy = false }
                 }
