@@ -18,3 +18,11 @@ internal object SessionLiveSummaries {
         return SessionLiveSummary("Последняя успешная серия: $latest мс. Это не текущий пинг игры.", change)
     }
 }
+
+/** Aggregated completed TCP connections, not IP packet loss or a live connectivity status. */
+internal fun sessionConnectionSummary(progress: SessionProgress): String? {
+    val attempts = progress.attempts
+    val failures = progress.failures
+    if (attempts <= 0 || failures < 0 || failures > attempts) return null
+    return "Успешных TCP-подключений за сессию: ${attempts - failures} из $attempts. Это не потеря пакетов."
+}

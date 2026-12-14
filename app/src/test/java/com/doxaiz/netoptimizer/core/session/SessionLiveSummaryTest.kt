@@ -26,4 +26,17 @@ class SessionLiveSummaryTest {
         assertEquals("Последняя успешная серия: 40 мс. Это не текущий пинг игры.", SessionLiveSummaries.from(p)!!.latest)
         assertNull(SessionLiveSummaries.from(p)!!.change)
     }
+    @Test fun completedConnectionsIncludeFailedSeriesAndRejectInvalidCounts() {
+        assertNull(sessionConnectionSummary(SessionProgress()))
+        assertNull(sessionConnectionSummary(SessionProgress(attempts = -1, failures = 0)))
+        assertNull(sessionConnectionSummary(SessionProgress(attempts = 2, failures = -1)))
+        assertNull(sessionConnectionSummary(SessionProgress(attempts = 2, failures = 3)))
+        val failed = SessionProgress().addCompleted(-1, 6, 0)
+        assertEquals("Успешных TCP-подключений за сессию: 0 из 6. Это не потеря пакетов.", sessionConnectionSummary(failed))
+        val mixed = failed.addCompleted(25, 6, 4)
+        assertEquals("Успешных TCP-подключений за сессию: 4 из 12. Это не потеря пакетов.", sessionConnectionSummary(mixed))
+        assertEquals("Успешных TCP-подключений за сессию: ${Long.MAX_VALUE} из ${Long.MAX_VALUE}. Это не потеря пакетов.",
+            sessionConnectionSummary(SessionProgress(attempts = Long.MAX_VALUE)))
+    }
+
 }

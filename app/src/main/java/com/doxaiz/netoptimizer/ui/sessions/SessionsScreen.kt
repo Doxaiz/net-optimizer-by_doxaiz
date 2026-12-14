@@ -27,6 +27,7 @@ import com.doxaiz.netoptimizer.core.session.SessionController
 import com.doxaiz.netoptimizer.core.session.SessionExportWriter
 import com.doxaiz.netoptimizer.core.session.SessionInsights
 import com.doxaiz.netoptimizer.core.session.SessionLiveSummaries
+import com.doxaiz.netoptimizer.core.session.sessionConnectionSummary
 import com.doxaiz.netoptimizer.core.session.SessionProgress
 import com.doxaiz.netoptimizer.core.session.SessionExportResult
 import com.doxaiz.netoptimizer.core.session.SessionExports
@@ -275,6 +276,9 @@ fun SessionsScreen(modifier: Modifier = Modifier, controller: SessionController,
 @Composable
 internal fun SessionLiveProgress(progress: SessionProgress) {
     val summary = SessionLiveSummaries.from(progress)
+    sessionConnectionSummary(progress)?.let {
+        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
     if (summary == null) {
         Text("Пока нет успешных серий.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     } else {
