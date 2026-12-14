@@ -6,6 +6,7 @@ import com.doxaiz.netoptimizer.core.traffic.LoadProbeMessages
 import com.doxaiz.netoptimizer.ui.home.homeCheckSummary
 import com.doxaiz.netoptimizer.ui.home.HomeCheckTarget
 import com.doxaiz.netoptimizer.ui.home.homeLatencyDetails
+import com.doxaiz.netoptimizer.ui.home.homeCopyReport
 import kotlinx.coroutines.*
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -40,6 +41,11 @@ fun main() = runBlocking {
     check(homeLatencyDetails(one)?.spread == null && homeLatencyDetails(one)?.distribution == null)
     check(homeLatencyDetails(full.copy(status = PingStatus.TIMED_OUT)) == null)
     check(homeLatencyDetails(full.copy(maximumMs = 10)) == null)
+    val report = homeCopyReport(partial, 1_000, 61_000)!!
+    check("Synthetic" in report && "3/6" in report && "1 мин назад" in report && "не пинг игры" in report)
+    check("Медиана: 25 мс" in report && "не потеря пакетов" in report)
+    check("возраст неизвестен" in homeCopyReport(one, 2_000, 1_000)!!)
+    check(homeCopyReport(full.copy(status = PingStatus.TIMED_OUT), 0, 10) == null)
     val runner = PingTestRunner(2)
     val entered = CountDownLatch(2)
     val release = CountDownLatch(1)

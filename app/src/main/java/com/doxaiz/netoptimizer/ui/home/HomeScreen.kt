@@ -11,6 +11,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -71,6 +73,7 @@ private sealed interface HomeCheckWork {
 fun HomeScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foregroundSinceMs: Long?, nowMs: Long, onOptimize: () -> Unit, onOpenSpeed: () -> Unit, expert: Boolean) {
     val context = LocalContext.current
     val appContext = context.applicationContext
+    val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     val rawSignal by monitor.state.collectAsState()
@@ -322,6 +325,7 @@ fun HomeScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foreground
                             Text(MeasurementAge.label(checkCompletedAt, maxOf(nowMs, SystemClock.elapsedRealtime())),
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             if (details) HomeDnsResult(dns, dnsBusy, dnsWasRequested)
+                            HomeCopyButton(result, checkCompletedAt, onCopy = { clipboard.setText(AnnotatedString(it)) })
                         }
                     }
                 }

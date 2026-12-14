@@ -13,6 +13,6 @@ trap 'rm -rf "$tmp"' EXIT
 src=app/src/main/java/com/doxaiz/netoptimizer
 kotlinc -cp "$coroutines" scripts/ping-plan-stubs/PingTypes.kt "$src/core/traffic/BoundedTrafficQueries.kt" \
     "$src/core/net/"{PingTestRunner,PingMeasurementPlan,PingResultValidity,TcpProbeSequence,TcpProbeSummary,TcpLatencyDistribution}.kt \
-    "$src/core/session/SessionProbePolicy.kt" "$src/core/traffic/LoadProbeMessages.kt" "$src/ui/home/"{HomeCheckSummary,HomeCheckTarget,HomeLatencyDetails}.kt \
+    "$src/core/session/SessionProbePolicy.kt" "$src/core/traffic/LoadProbeMessages.kt" "$src/ui/home/"{HomeCheckSummary,HomeCheckTarget,HomeLatencyDetails,HomeCopyReport}.kt \
     scripts/PingTestRunnerSmoke.kt -include-runtime -d "$tmp/ping.jar"
 java -cp "$tmp/ping.jar:$coroutines" com.doxaiz.netoptimizer.core.net.PingTestRunnerSmokeKt
