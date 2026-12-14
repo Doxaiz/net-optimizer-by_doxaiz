@@ -68,7 +68,8 @@ fun SessionsScreen(modifier: Modifier = Modifier, controller: SessionController,
     val state = controller.state
     var selected by remember { mutableStateOf<List<Long>>(emptyList()) }
     var historyQuery by rememberSaveable { mutableStateOf("") }
-    val filteredSessions = remember(sessions, historyQuery) { SessionHistorySearch.filter(sessions, historyQuery) }
+    var pinnedOnly by rememberSaveable { mutableStateOf(false) }
+    val filteredSessions = remember(sessions, historyQuery, pinnedOnly) { SessionHistorySearch.filter(sessions, historyQuery, pinnedOnly) }
     val hiddenSelection = remember(sessions, filteredSessions, selected) {
         SessionHistorySearch.hiddenSelectionCount(sessions, filteredSessions, selected)
     }
@@ -204,7 +205,8 @@ fun SessionsScreen(modifier: Modifier = Modifier, controller: SessionController,
         }
         item {
             Text("ИСТОРИЯ · ВЫБЕРИТЕ ДВЕ ДЛЯ СРАВНЕНИЯ", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (sessions.isNotEmpty()) SessionHistorySearchField(historyQuery, filteredSessions.size, hiddenSelection) { historyQuery = it }
+            if (sessions.isNotEmpty()) SessionHistorySearchField(historyQuery, filteredSessions.size, hiddenSelection,
+                pinnedOnly = pinnedOnly, onPinnedOnlyChange = { pinnedOnly = it }) { historyQuery = it }
             SessionSelectionControls(selected.size) { selected = emptyList() }
             SessionExportControls(details, exporting, sessions.isNotEmpty() && !pickerPending, onExport = {
                 try { pickerPending = true; exportLauncher.launch("doxaiz-sessions.csv") }
@@ -225,8 +227,8 @@ fun SessionsScreen(modifier: Modifier = Modifier, controller: SessionController,
             }
             is HistoryResult.Loaded -> if (sessions.isEmpty()) item { Text("Сохранённых сессий пока нет.", style = MaterialTheme.typography.bodyMedium) }
         }
-        if (sessions.isNotEmpty() && filteredSessions.isEmpty() && historyQuery.isNotBlank()) item {
-            Text("По запросу сессий не найдено.", style = MaterialTheme.typography.bodyMedium)
+        if (sessions.isNotEmpty() && filteredSessions.isEmpty() && (historyQuery.isNotBlank() || pinnedOnly)) item {
+            Text(if (pinnedOnly && historyQuery.isBlank()) "Закреплённых сессий пока нет." else "По запросу сессий не найдено.", style = MaterialTheme.typography.bodyMedium)
         }
         items(filteredSessions, key = { it.id }) { s ->
             val isSelected = s.id in selected
@@ -299,13 +301,22 @@ internal fun SessionSelectionControls(count: Int, onClear: () -> Unit) {
 
 /** Search does not remove selections or limit the CSV export. */
 @Composable
-internal fun SessionHistorySearchField(query: String, count: Int, hiddenSelection: Int, onQueryChange: (String) -> Unit) {
+internal fun SessionHistorySearchField(
+    query: String,
+    count: Int,
+    hiddenSelection: Int,
+    pinnedOnly: Boolean = false,
+    onPinnedOnlyChange: (Boolean) -> Unit = {},
+    onQueryChange: (String) -> Unit
+) {
     OutlinedTextField(value = query, onValueChange = onQueryChange, singleLine = true,
         label = { Text("Найти сессию") }, modifier = Modifier.fillMaxWidth())
-    if (query.isNotBlank()) {
+    FilterChip(selected = pinnedOnly, onClick = { onPinnedOnlyChange(!pinnedOnly) },
+        label = { Text("Только закреплённые") })
+    if (query.isNotBlank() || pinnedOnly) {
         Text("Найдено: $count", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (hiddenSelection > 0) Text("Выбрано вне поиска: $hiddenSelection", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        TextButton(onClick = { onQueryChange("") }) { Text("Очистить поиск") }
+        if (hiddenSelection > 0) Text("Выбрано вне фильтра: $hiddenSelection", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (query.isNotBlank()) TextButton(onClick = { onQueryChange("") }) { Text("Очистить поиск") }
     }
 }
 

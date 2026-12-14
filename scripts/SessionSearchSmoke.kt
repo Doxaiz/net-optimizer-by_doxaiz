@@ -10,6 +10,12 @@ fun main() {
     check(SessionHistorySearch.filter(sessions, " вечЕР ") == listOf(sessions[0]))
     check(SessionHistorySearch.filter(sessions, "ИГРА") == listOf(sessions[0]))
     check(SessionHistorySearch.filter(sessions, "оператор б") == listOf(sessions[1]))
+    val pinned = listOf(sessions[0].copy(pinned = true), sessions[1])
+    check(SessionHistorySearch.filter(pinned, "", true) == listOf(pinned[0]))
+    check(SessionHistorySearch.filter(pinned, "оператор", true) == listOf(pinned[0]))
+    check(SessionHistorySearch.filter(pinned, "утро", true).isEmpty())
+    check(SessionHistorySearch.hiddenSelectionCount(pinned, SessionHistorySearch.filter(pinned, "", true), listOf(1, 2)) == 1)
+    check(SessionHistorySearch.filter(pinned, "", false) == pinned)
     val filtered = SessionHistorySearch.filter(sessions, "утро")
     check(SessionHistorySearch.hiddenSelectionCount(sessions, filtered, listOf(1, 2, 1, 999)) == 1)
     check(SessionHistorySearch.toggleSelection(listOf(1, 2), 3) == listOf(2L, 3L))
@@ -18,5 +24,5 @@ fun main() {
     val huge = List(100_000) { record(it.toLong(), "Сессия $it", "Игра", "A") }
     check(SessionHistorySearch.filter(huge, "Сессия 99999").single().id == 99_999L)
     check(SessionHistorySearch.hiddenSelectionCount(huge, emptyList(), listOf(0, 99_999, -1)) == 2)
-    println("Session search: local filtering, order, hidden selections and 100,000 synthetic records checked")
+    println("Session search: local search and pinned filter, order, hidden selections and 100,000 synthetic records checked")
 }

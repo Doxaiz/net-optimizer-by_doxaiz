@@ -19,6 +19,17 @@ class SessionHistorySearchTest {
         assertTrue(SessionHistorySearch.filter(sessions, "нет такого").isEmpty())
     }
 
+    @Test fun pinnedFilterCombinesWithSearchAndPreservesSelection() {
+        assertEquals(listOf(sessions[0]), SessionHistorySearch.filter(sessions, "", pinnedOnly = true))
+        assertEquals(listOf(sessions[0]), SessionHistorySearch.filter(sessions, "оператор", pinnedOnly = true))
+        assertTrue(SessionHistorySearch.filter(sessions, "утро", pinnedOnly = true).isEmpty())
+        val selection = listOf(1L, 2L)
+        val visible = SessionHistorySearch.filter(sessions, "", pinnedOnly = true)
+        assertEquals(1, SessionHistorySearch.hiddenSelectionCount(sessions, visible, selection))
+        assertEquals(selection, SessionHistorySearch.reconcileSelection(sessions, selection))
+        assertEquals(sessions, SessionHistorySearch.filter(sessions, "", pinnedOnly = false))
+    }
+
     @Test fun hiddenCountDoesNotLoseSelectionOrCountDeletedIds() {
         val visible = SessionHistorySearch.filter(sessions, "утро")
         assertEquals(1, SessionHistorySearch.hiddenSelectionCount(sessions, visible, listOf(1, 2, 1, 999)))

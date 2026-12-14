@@ -4,12 +4,13 @@ import com.doxaiz.netoptimizer.core.data.SessionEntity
 
 /** Filters saved history locally without changing order, selections, or exported records. */
 internal object SessionHistorySearch {
-    fun filter(sessions: List<SessionEntity>, query: String): List<SessionEntity> {
+    fun filter(sessions: List<SessionEntity>, query: String, pinnedOnly: Boolean = false): List<SessionEntity> {
         val term = query.trim()
-        if (term.isEmpty()) return sessions
+        if (term.isEmpty() && !pinnedOnly) return sessions
         return sessions.filter {
-            it.name.contains(term, ignoreCase = true) || it.mode.contains(term, ignoreCase = true) ||
-                it.operator.contains(term, ignoreCase = true)
+            (!pinnedOnly || it.pinned) && (term.isEmpty() ||
+                it.name.contains(term, ignoreCase = true) || it.mode.contains(term, ignoreCase = true) ||
+                it.operator.contains(term, ignoreCase = true))
         }
     }
 

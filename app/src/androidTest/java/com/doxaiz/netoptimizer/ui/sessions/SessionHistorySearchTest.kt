@@ -34,10 +34,24 @@ class SessionHistorySearchTest {
         }
         compose.onNodeWithText("Найти сессию").performTextInput("игра")
         compose.onNodeWithText("Найдено: 1").assertIsDisplayed()
-        compose.onNodeWithText("Выбрано вне поиска: 1").assertIsDisplayed()
+        compose.onNodeWithText("Выбрано вне фильтра: 1").assertIsDisplayed()
         compose.onNodeWithText("Очистить поиск").assertIsDisplayed().performClick()
         compose.runOnIdle { assertEquals("", query.value) }
-        compose.onNodeWithText("Выбрано вне поиска: 1").assertDoesNotExist()
+        compose.onNodeWithText("Выбрано вне фильтра: 1").assertDoesNotExist()
+    }
+
+    @Test fun pinnedFilterKeepsHiddenSelectionVisibleAndCanBeCleared() {
+        val pinned = mutableStateOf(false)
+        compose.setContent {
+            Column { SessionHistorySearchField("", if (pinned.value) 1 else 2, if (pinned.value) 1 else 0,
+                pinnedOnly = pinned.value, onPinnedOnlyChange = { pinned.value = it }) {} }
+        }
+        compose.onNodeWithText("Только закреплённые").assertIsNotSelected().performClick()
+        compose.onNodeWithText("Только закреплённые").assertIsSelected()
+        compose.onNodeWithText("Выбрано вне фильтра: 1").assertIsDisplayed()
+        compose.onNodeWithText("Найдено: 1").assertIsDisplayed()
+        compose.onNodeWithText("Только закреплённые").performClick().assertIsNotSelected()
+        compose.onNodeWithText("Выбрано вне фильтра: 1").assertDoesNotExist()
     }
 
     @Test fun historyRangeProvidesTextWithoutInventingUnknownValues() {
