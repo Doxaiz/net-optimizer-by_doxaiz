@@ -108,7 +108,7 @@ class SessionController(
         val guard = SessionNetworkGuard(network)
         fun changed() {
             scope.launch {
-                if (networkGuard === guard && state.phase == SessionPhase.RUNNING && !guard.valid(CellularNetwork.active(context))) {
+                if (networkGuard === guard && state.phase == SessionPhase.RUNNING && guard.wasChanged()) {
                     pause("Сессия приостановлена: мобильная сеть недоступна или изменилась.")
                 }
             }
@@ -144,18 +144,20 @@ class SessionController(
             startedAt = if (isNew) System.currentTimeMillis() else state.startedAt, message = "")
         checkpoint()
         val tester = PingTester(context)
+        val appContext = context.applicationContext
+        val checks = BoundedSessionRuntimeChecks.checks
         probeJob = scope.launch {
             val dnsRetry = SessionDnsRetry()
             while (true) {
-                if (!guard.valid(CellularNetwork.active(context))) {
-                    pause("Сессия приостановлена: мобильная сеть недоступна или изменилась.")
+                if (!checks.sameNetwork(guard) { CellularNetwork.active(appContext) }) {
+                    pause("Сессия приостановлена: сеть изменилась или её не удалось проверить.")
                     return@launch
                 }
                 val outcome = SessionProbePolicy.run {
                     tester.test(PingTarget("Яндекс", "yandex.ru", 443, ""))
                 }
-                if (!guard.valid(CellularNetwork.active(context))) {
-                    pause("Сессия приостановлена: мобильная сеть недоступна или изменилась.")
+                if (!checks.sameNetwork(guard) { CellularNetwork.active(appContext) }) {
+                    pause("Сессия приостановлена: сеть изменилась или её не удалось проверить.")
                     return@launch
                 }
                 var waitMs = 5_000L
@@ -165,7 +167,7 @@ class SessionController(
                         return@launch
                     }
                     SessionProbeAction.PAUSE_NETWORK -> {
-                        pause("Сессия приостановлена: мобильная сеть недоступна или изменилась.")
+                        pause("Сессия приостановлена: сеть изменилась или её не удалось проверить.")
                         return@launch
                     }
                     SessionProbeAction.PAUSE_NETWORK_CHECK -> {
@@ -217,13 +219,13 @@ class SessionController(
         tickerJob = scope.launch {
             var ticks = 0
             while (true) {
-                if (!guard.valid(CellularNetwork.active(context))) {
-                    pause("Сессия приостановлена: мобильная сеть недоступна или изменилась.")
+                if (!checks.sameNetwork(guard) { CellularNetwork.active(appContext) }) {
+                    pause("Сессия приостановлена: сеть изменилась или её не удалось проверить.")
                     return@launch
                 }
                 state = state.copy(seconds = state.progress.elapsedAt(SystemClock.elapsedRealtime()) / 1000)
                 if (ticks++ % 5 == 0) {
-                    if (!CellularNetwork.batteryOk(context)) {
+                    if (checks.batteryOk { CellularNetwork.batteryOk(appContext) } != true) {
                         pause("Сессия приостановлена: заряд ниже 20% или данные батареи недоступны.")
                         return@launch
                     }

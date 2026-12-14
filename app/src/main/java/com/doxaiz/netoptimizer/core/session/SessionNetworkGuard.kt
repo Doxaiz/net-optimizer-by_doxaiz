@@ -10,5 +10,6 @@ internal class SessionNetworkGuard<T>(private val original: T) {
     fun capabilities(network: T, isCellularWithInternet: Boolean) {
         if (network == original && !isCellularWithInternet) changed.set(true)
     }
-    fun valid(current: T?): Boolean = !changed.get() && current == original
+    fun wasChanged(): Boolean = changed.get()
+    fun valid(current: T?): Boolean = !wasChanged() && current == original
 }
