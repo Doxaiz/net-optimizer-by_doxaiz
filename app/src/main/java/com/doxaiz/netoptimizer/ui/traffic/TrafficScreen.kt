@@ -119,7 +119,7 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
     var endpointDraftPort by remember { mutableStateOf("") }
     val optimizerState = optimizer.state
     LaunchedEffect(optimizerState.phase, optimizerState.before, optimizerState.after) {
-        if (optimizerState.phase == LoadPhase.DONE) {
+        if (optimizerState.phase == LoadPhase.RESULT) {
             val before = optimizerState.before
             val after = optimizerState.after
             val delta = if (before != null && after != null) LoadComparison.delta(before, after) else null
