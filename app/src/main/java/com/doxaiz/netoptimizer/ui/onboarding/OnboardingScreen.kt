@@ -82,7 +82,6 @@ fun OnboardingScreen(onDone: () -> Unit) {
                     OnboardingPrefs.setDone(context)
                     onDone()
                 }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Продолжить") }
-                Text("Можно пропустить и настроить позже.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }) { padding ->
@@ -91,32 +90,32 @@ fun OnboardingScreen(onDone: () -> Unit) {
             item {
                 Text("NET OPTIMIZER", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                 Text("Подготовим приложение", style = MaterialTheme.typography.headlineSmall)
-                Text("Выберите вид. Доступы можно включить сейчас или позже.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Выберите вид. Разрешения можно дать позже.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             item {
                 Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
                     Column(Modifier.padding(14.dp)) {
                         Text("Как вам удобнее?", style = MaterialTheme.typography.titleMedium)
-                        ModeChoice("Обычный", "Основные действия и понятные результаты.", interfaceMode == InterfaceMode.SIMPLE) { interfaceMode = InterfaceMode.SIMPLE }
-                        ModeChoice("Эксперт", "Все показатели и инструменты.", interfaceMode == InterfaceMode.EXPERT) { interfaceMode = InterfaceMode.EXPERT }
-                        Text("Режим можно изменить в настройках.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        ModeChoice("Обычный", "Основные действия.", interfaceMode == InterfaceMode.SIMPLE) { interfaceMode = InterfaceMode.SIMPLE }
+                        ModeChoice("Эксперт", "Все инструменты и показатели.", interfaceMode == InterfaceMode.EXPERT) { interfaceMode = InterfaceMode.EXPERT }
+                        Text("Вид можно изменить позже.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
             item {
                 Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Для основных возможностей", style = MaterialTheme.typography.titleMedium)
-                        SetupItem("Сигнал и сота", if (cellAccess) "Доступ к точному местоположению включён." else "Для сведений о соте нужно точное местоположение. Координаты не сохраняются.", cellAccess) {
+                        Text("Разрешения · по желанию", style = MaterialTheme.typography.titleMedium)
+                        SetupItem("Сигнал и сота", "Нужно точное местоположение. Координаты не сохраняются.", cellAccess) {
                             locationRequest.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION))
                         }
                         if (!cellAccess) TextButton(onClick = { if (!openAppDetails(context)) message = "Откройте настройки приложения в Android вручную." }) { Text("Открыть разрешения приложения") }
                         if (locationEnabled == false) {
-                            Text("Для данных о соте может понадобиться включить местоположение телефона.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Для сигнала может понадобиться включить местоположение.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             TextButton(onClick = { if (!open(context, Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))) message = "Откройте настройки местоположения Android вручную." }) { Text("Настройки местоположения") }
                         }
                         HorizontalDivider()
-                        SetupItem("Трафик приложений", if (usageAccess) "Доступ к статистике включён." else "Нужен доступ к истории использования, чтобы увидеть расход по приложениям.", usageAccess) {
+                        SetupItem("Трафик приложений", "Для расхода по приложениям нужна история использования.", usageAccess) {
                             if (!traffic.openUsageAccess()) message = "Откройте доступ к истории использования в настройках Android вручную."
                         }
                     }
@@ -128,9 +127,9 @@ fun OnboardingScreen(onDone: () -> Unit) {
                         Text("Дополнительно", style = MaterialTheme.typography.titleMedium)
                         val ready = shizukuStatus == ShizukuManager.Status.READY
                         SetupItem("Shizuku · не обязательно", when (shizukuStatus) {
-                            ShizukuManager.Status.READY -> "Подключён. Действия выполняются только после подтверждения."
-                            ShizukuManager.Status.NO_PERMISSION -> "Запущен. Можно разрешить дополнительный доступ."
-                            else -> "Для управления выбранными приложениями и экономией трафика. Без него используйте настройки Android."
+                            ShizukuManager.Status.READY -> "Подключён. Действия — после подтверждения."
+                            ShizukuManager.Status.NO_PERMISSION -> "Запущен. Разрешите доступ."
+                            else -> "Остановка приложений и экономия трафика. Без Shizuku доступны настройки Android."
                         }, ready, if (shizukuStatus == ShizukuManager.Status.NO_PERMISSION) "Разрешить" else "Установить или открыть") {
                             if (shizukuStatus == ShizukuManager.Status.NO_PERMISSION) ShizukuManager.requestPermission(1001)
                             else if (!ShizukuManager.openAppOrStore(context)) message = "Не удалось открыть Shizuku. Найдите его в магазине приложений или на GitHub."
@@ -140,7 +139,7 @@ fun OnboardingScreen(onDone: () -> Unit) {
             }
             item {
                 message?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-                Text("История хранится на телефоне. Замеры используют сторонние серверы и мобильный трафик.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("История — на телефоне. Замеры используют мобильный трафик и сторонние серверы.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -158,9 +157,9 @@ private fun ModeChoice(title: String, description: String, selected: Boolean, on
 }
 
 @Composable
-private fun SetupItem(title: String, description: String, ready: Boolean, action: String = "Настроить", onClick: () -> Unit) {
+internal fun SetupItem(title: String, description: String, ready: Boolean, action: String = "Настроить", onClick: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(if (ready) "$title · готово" else "$title · по желанию", style = MaterialTheme.typography.titleSmall,
+        Text(if (ready) "$title · доступ есть" else title, style = MaterialTheme.typography.titleSmall,
             color = if (ready) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
         Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (!ready) OutlinedButton(onClick = onClick) { Text(action) }

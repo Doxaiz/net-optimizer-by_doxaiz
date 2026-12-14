@@ -18,10 +18,10 @@ fun Diagnostics(onContinue: (() -> Unit)? = null) {
     var report by remember { mutableStateOf(CrashLog.read(context)) }
     Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Диагностика", style = MaterialTheme.typography.titleLarge)
-        Text("Последний сбой хранится на телефоне. В отчёте могут быть личные данные — проверьте его перед отправкой.")
         if (report == null) {
             Text("Сохранённых сбоев нет.")
         } else {
+            Text("Отчёт на телефоне. Перед отправкой проверьте личные данные.")
             SelectionContainer {
                 Text(report!!, modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp).verticalScroll(rememberScrollState()), style = MaterialTheme.typography.bodySmall)
             }

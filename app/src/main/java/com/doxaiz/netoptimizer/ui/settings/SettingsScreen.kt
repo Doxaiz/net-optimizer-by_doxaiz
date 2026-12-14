@@ -36,6 +36,7 @@ fun SettingsScreen(
     var theme by remember { mutableStateOf(ThemePrefs.load(context)) }
     var shizukuStatus by remember { mutableStateOf(ShizukuManager.status()) }
     var permissionError by remember { mutableStateOf(false) }
+    var shizukuOpenError by remember { mutableStateOf(false) }
 
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle) {
@@ -60,9 +61,7 @@ fun SettingsScreen(
 
     LazyColumn(modifier = modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
-            Text("НАСТРОЙКИ", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-            Text("Настройки Doxaiz", style = MaterialTheme.typography.headlineMedium)
-            Text("Вид интерфейса, оформление, доступы и диагностика.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("НАСТРОЙКИ", style = MaterialTheme.typography.headlineMedium)
         }
         item {
             Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
@@ -72,9 +71,9 @@ fun SettingsScreen(
                         FilterChip(selected = interfaceMode == InterfaceMode.SIMPLE, onClick = { onInterfaceModeChange(InterfaceMode.SIMPLE) }, label = { Text("Обычный") })
                         FilterChip(selected = interfaceMode == InterfaceMode.EXPERT, onClick = { onInterfaceModeChange(InterfaceMode.EXPERT) }, label = { Text("Эксперт") })
                     }
-                    Text(if (interfaceMode == InterfaceMode.SIMPLE) "Основные действия видны сразу; подробности можно раскрыть." else "Все доступные показатели и инструменты видны сразу.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(if (interfaceMode == InterfaceMode.SIMPLE) "Основные действия; подробности раскрываются." else "Все инструменты и показатели.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     OutlinedButton(onClick = onOpenSetup, modifier = Modifier.fillMaxWidth()) { Text("Подготовка и доступы") }
-                    Text("При повторной настройке сессия встанет на паузу. История сохранится.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("При настройке сессия встанет на паузу; история сохранится.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -117,10 +116,10 @@ fun SettingsScreen(
                     Text("Доступ к системе · Shizuku", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(
                         when (shizukuStatus) {
-                            ShizukuManager.Status.READY -> "Shizuku подключён. Доступность действий зависит от устройства и разрешений."
-                            ShizukuManager.Status.NO_PERMISSION -> "⚠️ Shizuku запущен — нажмите «Разрешить»."
-                            ShizukuManager.Status.NOT_RUNNING -> "Shizuku не запущен. Основные функции доступны без него."
-                            ShizukuManager.Status.NOT_INSTALLED -> "Shizuku не подключён; доступны только функции без привилегий."
+                            ShizukuManager.Status.READY -> "Shizuku подключён."
+                            ShizukuManager.Status.NO_PERMISSION -> "Shizuku запущен. Разрешите доступ."
+                            ShizukuManager.Status.NOT_RUNNING -> "Shizuku не запущен. Он необязателен."
+                            ShizukuManager.Status.NOT_INSTALLED -> "Shizuku недоступен. Он необязателен."
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -129,27 +128,18 @@ fun SettingsScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         when (shizukuStatus) {
                             ShizukuManager.Status.NOT_INSTALLED -> {
-                                Button(onClick = { ShizukuManager.openShizukuStore(context) }) { Text("📥 Установить Shizuku") }
+                                Button(onClick = { shizukuOpenError = !ShizukuManager.openAppOrStore(context) }) { Text("Открыть Shizuku") }
                             }
                             ShizukuManager.Status.NOT_RUNNING -> {
-                                OutlinedButton(onClick = { ShizukuManager.openShizukuStore(context) }) { Text("📥 Открыть Shizuku") }
+                                OutlinedButton(onClick = { shizukuOpenError = !ShizukuManager.openAppOrStore(context) }) { Text("Открыть Shizuku") }
                             }
                             ShizukuManager.Status.NO_PERMISSION -> {
                                 Button(onClick = { ShizukuManager.requestPermission() }) { Text("🔓 Разрешить Shizuku") }
                             }
-                            ShizukuManager.Status.READY -> {
-                                Text("✅ Активен", color = com.doxaiz.netoptimizer.ui.theme.AccentGreen)
-                            }
+                            ShizukuManager.Status.READY -> Unit
                         }
                     }
-                    if (shizukuStatus != ShizukuManager.Status.READY) {
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            "Установите Shizuku из Play Market или GitHub и следуйте его инструкции. Затем вернитесь сюда и нажмите «Разрешить».",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                    if (shizukuOpenError) Text("Не удалось открыть Shizuku.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 }
             }
         }
@@ -157,7 +147,7 @@ fun SettingsScreen(
             Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
                 Column(Modifier.padding(14.dp)) {
                     Text("Разрешения", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("Сигнал и сота требуют доступа к местоположению. Разрешения необязательны и управляются в Android.", style = MaterialTheme.typography.bodySmall)
+                    Text("Для сигнала нужно местоположение. Доступ необязателен.", style = MaterialTheme.typography.bodySmall)
                     OutlinedButton(onClick = {
                         permissionError = try {
                             val intent = android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
@@ -177,7 +167,7 @@ fun SettingsScreen(
         }
         item {
             Text(
-                "Net Optimizer by Doxaiz · v$versionName · Open Source\n100% бесплатно, без регистрации и рекламы. История хранится на телефоне; замеры обращаются к сторонним серверам.",
+                "Net Optimizer by Doxaiz · v$versionName · Open Source\nБесплатно, без рекламы и регистрации. История — на телефоне; замеры — через сторонние серверы.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
