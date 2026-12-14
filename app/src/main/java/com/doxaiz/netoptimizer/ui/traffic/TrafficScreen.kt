@@ -1,6 +1,9 @@
 package com.doxaiz.netoptimizer.ui.traffic
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
@@ -30,7 +33,14 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.doxaiz.netoptimizer.core.shizuku.ShizukuManager
+import com.doxaiz.netoptimizer.core.dns.DnsBenchmark
+import com.doxaiz.netoptimizer.core.dns.DnsServer
 import com.doxaiz.netoptimizer.core.net.CellularNetwork
+import com.doxaiz.netoptimizer.core.net.KeepAliveEngine
+import com.doxaiz.netoptimizer.core.net.KeepAliveStatus
+import com.doxaiz.netoptimizer.core.net.OptimizationProfile
+import com.doxaiz.netoptimizer.core.net.PrivateDnsRecommendation
+import com.doxaiz.netoptimizer.core.net.description
 import com.doxaiz.netoptimizer.core.traffic.AppTraffic
 import com.doxaiz.netoptimizer.core.traffic.BatchStop
 import com.doxaiz.netoptimizer.core.traffic.StopOutcome
@@ -112,6 +122,13 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
     var loadHistory by remember { mutableStateOf(historyStore.loadEntries()) }
     var tcpHistory by remember { mutableStateOf(historyStore.tcpEntries()) }
     var historyExpanded by rememberSaveable { mutableStateOf(false) }
+    var selectedProfile by rememberSaveable { mutableStateOf(OptimizationProfile.GAMING) }
+    val keepAliveEngine = remember(context) { KeepAliveEngine(context) }
+    val keepAliveState by keepAliveEngine.state.collectAsState()
+    var dnsScanning by remember { mutableStateOf(false) }
+    var fastestDns by remember { mutableStateOf<DnsServer?>(null) }
+    var turboNotice by remember { mutableStateOf<String?>(null) }
+    var dnsJob by remember { mutableStateOf<Job?>(null) }
     var comparisonHost by rememberSaveable { mutableStateOf(if (endpointPreferences.contains("host")) endpointPreferences.getString("host", "") ?: "" else ComparisonEndpoint.DEFAULT_HOST) }
     var comparisonPort by rememberSaveable { mutableStateOf(if (endpointPreferences.contains("port")) endpointPreferences.getString("port", "") ?: "" else ComparisonEndpoint.DEFAULT_PORT) }
     var endpointEditorOpen by remember { mutableStateOf(false) }
@@ -215,6 +232,8 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
                         loadJob?.cancel(); loadJob = null
                         loadMeasuring = false; loadResult = null
                     }
+                    keepAliveEngine.stop()
+                    dnsJob?.cancel(); dnsJob = null; dnsScanning = false
                     optimizer.onStop()
                     pendingStop = null; pendingBatch = false; pendingDataSaver = null; pendingOptimization = false
                     pendingManualApp = null; manualPickerOpen = false; endpointEditorOpen = false
@@ -794,6 +813,113 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
         item {
             Text("ТРАФИК · МОБИЛЬНАЯ СЕТЬ", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (!expert) TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) "Скрыть дополнительные действия" else "Показать дополнительные действия") }
+        }
+        item {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("ТУРБО-ПРОФИЛЬ (БЕЗ SHIZUKU)", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OptimizationProfile.entries.forEach { profile ->
+                            FilterChip(
+                                selected = selectedProfile == profile,
+                                onClick = {
+                                    selectedProfile = profile
+                                    if (keepAliveState != KeepAliveStatus.STOPPED) {
+                                        keepAliveEngine.start(scope, profile.keepAliveProfile)
+                                    }
+                                },
+                                label = { Text(profile.label) }
+                            )
+                        }
+                    }
+                    Text(selectedProfile.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    val keepAliveRunning = keepAliveState != KeepAliveStatus.STOPPED
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = {
+                                if (keepAliveRunning) {
+                                    keepAliveEngine.stop()
+                                    turboNotice = "Keep-Alive остановлен."
+                                } else {
+                                    keepAliveEngine.start(scope, selectedProfile.keepAliveProfile)
+                                    turboNotice = "Keep-Alive запущен (${selectedProfile.keepAliveProfile.label}). Работает, пока приложение открыто."
+                                }
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(if (keepAliveRunning) "Стоп Keep-Alive" else "Keep-Alive")
+                        }
+                        OutlinedButton(
+                            enabled = !dnsScanning,
+                            onClick = {
+                                dnsJob?.cancel()
+                                dnsScanning = true
+                                turboNotice = "Измеряем задержку публичных DNS..."
+                                dnsJob = scope.launch {
+                                    try {
+                                        val results = DnsBenchmark(context).benchmarkAll()
+                                        val best = PrivateDnsRecommendation.fastest(results)
+                                        fastestDns = best
+                                        turboNotice = if (best != null) {
+                                            val dot = PrivateDnsRecommendation.forServer(best)
+                                            if (dot != null) "Быстрейший DNS: ${best.name} (${best.ms} мс) · Private DNS: ${dot.hostname}"
+                                            else "Быстрейший DNS: ${best.name} (${best.ms} мс)."
+                                        } else {
+                                            "Не удалось измерить DNS. Проверьте мобильную сеть."
+                                        }
+                                    } finally {
+                                        dnsScanning = false
+                                        dnsJob = null
+                                    }
+                                }
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(if (dnsScanning) "Подбор..." else "Лучший DNS")
+                        }
+                    }
+                    if (keepAliveRunning) {
+                        Text(
+                            "Keep-Alive: ${keepAliveState.description()}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = AccentCyan
+                        )
+                    }
+                    fastestDns?.let { best ->
+                        val provider = PrivateDnsRecommendation.forServer(best)
+                        if (provider != null) {
+                            OutlinedButton(
+                                onClick = {
+                                    val cm = context.getSystemService(ClipboardManager::class.java)
+                                    cm?.setPrimaryClip(ClipData.newPlainText("Private DNS", provider.hostname))
+                                    turboNotice = "Скопировано: ${provider.hostname}. Вставьте в «Частный DNS» в настройках Android."
+                                    runCatching {
+                                        context.startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                    }.onFailure {
+                                        runCatching {
+                                            context.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                        }
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Скопировать ${provider.hostname} и открыть настройки")
+                            }
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { dataSaver.openSettings() }, modifier = Modifier.weight(1f)) {
+                            Text("Экономия трафика")
+                        }
+                        OutlinedButton(onClick = { manualAppQuery = ""; manualPickerOpen = true }, modifier = Modifier.weight(1f)) {
+                            Text("Убрать фон")
+                        }
+                    }
+                    turboNotice?.let {
+                        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
         }
         item {
             LoadOptimizationCard(optimizer, details, dataSaverStatus, globalDataSaver, dataSaverBusy || manualAppBusy, dataSaverMessage, optimizationMessage, optimizationJob?.isActive == true || manualAppJob?.isActive == true,
