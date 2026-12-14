@@ -40,6 +40,8 @@ import com.doxaiz.netoptimizer.core.net.KeepAliveEngine
 import com.doxaiz.netoptimizer.core.net.KeepAliveStatus
 import com.doxaiz.netoptimizer.core.net.OptimizationProfile
 import com.doxaiz.netoptimizer.core.net.PrivateDnsRecommendation
+import com.doxaiz.netoptimizer.core.net.SpeedAdvice
+import com.doxaiz.netoptimizer.core.net.SpeedTester
 import com.doxaiz.netoptimizer.core.net.description
 import com.doxaiz.netoptimizer.core.traffic.AppTraffic
 import com.doxaiz.netoptimizer.core.traffic.BatchStop
@@ -129,6 +131,9 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
     var fastestDns by remember { mutableStateOf<DnsServer?>(null) }
     var turboNotice by remember { mutableStateOf<String?>(null) }
     var dnsJob by remember { mutableStateOf<Job?>(null) }
+    var speedTesting by remember { mutableStateOf(false) }
+    var speedJob by remember { mutableStateOf<Job?>(null) }
+    var speedSummary by remember { mutableStateOf<String?>(null) }
     var comparisonHost by rememberSaveable { mutableStateOf(if (endpointPreferences.contains("host")) endpointPreferences.getString("host", "") ?: "" else ComparisonEndpoint.DEFAULT_HOST) }
     var comparisonPort by rememberSaveable { mutableStateOf(if (endpointPreferences.contains("port")) endpointPreferences.getString("port", "") ?: "" else ComparisonEndpoint.DEFAULT_PORT) }
     var endpointEditorOpen by remember { mutableStateOf(false) }
@@ -234,6 +239,7 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
                     }
                     keepAliveEngine.stop()
                     dnsJob?.cancel(); dnsJob = null; dnsScanning = false
+                    speedJob?.cancel(); speedJob = null; speedTesting = false
                     optimizer.onStop()
                     pendingStop = null; pendingBatch = false; pendingDataSaver = null; pendingOptimization = false
                     pendingManualApp = null; manualPickerOpen = false; endpointEditorOpen = false
@@ -914,6 +920,36 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
                         OutlinedButton(onClick = { manualAppQuery = ""; manualPickerOpen = true }, modifier = Modifier.weight(1f)) {
                             Text("Убрать фон")
                         }
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            if (speedTesting) {
+                                speedJob?.cancel(); speedJob = null; speedTesting = false
+                                speedSummary = "Тест скорости отменён."
+                            } else {
+                                speedTesting = true
+                                speedSummary = "Измеряем скорость загрузки/отдачи и задержку под нагрузкой..."
+                                speedJob = scope.launch {
+                                    try {
+                                        val res = SpeedTester(context).test()
+                                        speedSummary = SpeedAdvice.summarize(res)
+                                    } catch (e: CancellationException) {
+                                        throw e
+                                    } catch (_: Exception) {
+                                        speedSummary = "Не удалось выполнить тест скорости."
+                                    } finally {
+                                        speedTesting = false
+                                        speedJob = null
+                                    }
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(if (speedTesting) "Отменить тест скорости" else "Тест скорости и буферблата")
+                    }
+                    speedSummary?.let {
+                        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
                     }
                     turboNotice?.let {
                         Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

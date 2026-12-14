@@ -37,4 +37,20 @@ class OptimizationProfileTest {
         val worse = LoadSample(attempts = 6, successes = 5, averageMs = 82, jitterMs = 16, failedPercent = 16)
         assertEquals("Задержка: 70 → 82 мс (+12 мс) · джиттер: 12 → 16 мс (+4 мс)", TurboSummary.format(before, worse))
     }
+
+    @Test fun speedAdviceHandlesBufferbloatLowSpeedAndErrors() {
+        val bloat = SpeedResult(
+            downloadMbps = 25.4,
+            uploadMbps = 8.2,
+            status = SpeedStatus.COMPLETED,
+            downloadLatency = LoadedLatency(idleMedianMs = 35, loadedMedianMs = 95, idleSuccesses = 4, loadedSuccesses = 4)
+        )
+        val bloatText = SpeedAdvice.summarize(bloat)
+        assertTrue(bloatText.contains("25.4 Мбит/с"))
+        assertTrue(bloatText.contains("+60 мс"))
+        assertTrue(bloatText.contains("Экономию трафика"))
+
+        val noNet = SpeedResult(null, null, SpeedStatus.NO_CELLULAR)
+        assertTrue(SpeedAdvice.summarize(noNet).contains("мобильный интернет"))
+    }
 }

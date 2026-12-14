@@ -49,3 +49,31 @@ internal object TurboSummary {
         return "Задержка: ${before.averageMs} → ${after.averageMs} мс (${sign}${delta} мс) · джиттер: ${before.jitterMs} → ${after.jitterMs} мс (${jitterSign}${jitterDelta} мс)"
     }
 }
+
+/** Actionable Russian summary for a completed speed & loaded-latency (bufferbloat) test. */
+internal object SpeedAdvice {
+    fun summarize(result: SpeedResult): String = when (result.status) {
+        SpeedStatus.NO_CELLULAR -> "Подключите мобильный интернет для теста скорости."
+        SpeedStatus.NETWORK_CHANGED -> "Сеть изменилась во время теста. Повторите замер."
+        SpeedStatus.LOW_BATTERY -> "Заряд ниже 20%: тест скорости приостановлен."
+        SpeedStatus.COMPLETED -> {
+            val down = result.downloadMbps?.let { String.format(java.util.Locale.US, "%.1f Мбит/с", it) } ?: "—"
+            val up = result.uploadMbps?.let { String.format(java.util.Locale.US, "%.1f Мбит/с", it) } ?: "—"
+            val bloat = result.downloadLatency?.differenceMs?.let { diff ->
+                val sign = if (diff > 0) "+" else ""
+                " · буферблат: ${sign}${diff} мс"
+            } ?: ""
+            val tip = when {
+                (result.downloadLatency?.differenceMs ?: 0) >= 40 ->
+                    "\nСовет: задержка заметно растёт под нагрузкой — включите «Экономию трафика» и уберите фоновые загрузки."
+                result.downloadMbps != null && result.downloadMbps < 5.0 ->
+                    "\nСовет: низкая скорость загрузки — остановите фоновые приложения или проверьте уровень сигнала."
+                result.downloadMbps == null && result.uploadMbps == null ->
+                    "\nНе удалось завершить передачу. Проверьте стабильность мобильной сети."
+                else ->
+                    "\nКанал стабилен. Для игр можно оставить Keep-Alive и быстрый Private DNS."
+            }
+            "↓ $down · ↑ $up$bloat$tip"
+        }
+    }
+}
