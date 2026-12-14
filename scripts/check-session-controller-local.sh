@@ -14,6 +14,6 @@ src=app/src/main/java/com/doxaiz/netoptimizer
 kotlinc -nowarn -cp "$coroutines" scripts/session-controller-stubs/*.kt scripts/SessionControllerSmoke.kt \
     "$src/core/cellular/SignalFreshness.kt" "$src/core/traffic/BoundedTrafficQueries.kt" \
     "$src/core/net/NetworkConditionQueries.kt" \
-    "$src/core/session/"{SessionController,SessionProgress,SessionNetworkGuard,SessionRegistrationRunner,SessionRuntimeChecks,SessionSignalPolicy}.kt \
+    "$src/core/session/"{SessionController,SessionProgress,SessionNetworkGuard,SessionRegistrationRunner,SessionRuntimeChecks,SessionDraftReads,SessionSignalPolicy}.kt \
     -include-runtime -d "$tmp/controller.jar"
 java -cp "$tmp/controller.jar:$coroutines" com.doxaiz.netoptimizer.core.session.SessionControllerSmokeKt

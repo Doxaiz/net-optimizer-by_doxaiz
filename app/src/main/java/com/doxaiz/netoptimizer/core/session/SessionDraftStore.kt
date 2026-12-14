@@ -6,7 +6,8 @@ import kotlinx.coroutines.withContext
 
 /** Draft checkpoints are queued; deletion must be confirmed on disk off the UI thread. */
 class SessionDraftStore(context: Context) {
-    private val prefs = context.getSharedPreferences("doxaiz_session_draft", Context.MODE_PRIVATE)
+    // SharedPreferences initialization may wait for disk; first access happens in a bounded worker.
+    private val prefs by lazy { context.getSharedPreferences("doxaiz_session_draft", Context.MODE_PRIVATE) }
 
     fun load(): Result<SessionDraft?> = runCatching {
         val encoded = prefs.getString("draft", null) ?: return@runCatching null

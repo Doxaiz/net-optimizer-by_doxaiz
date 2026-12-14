@@ -68,17 +68,28 @@ class SessionController(
         if (state.phase != SessionPhase.RESTORING && state.phase != SessionPhase.RECOVERY_ERROR) return
         recoveryJob?.cancel()
         state = state.copy(phase = SessionPhase.RESTORING, message = "Проверяем черновик…")
-        val loaded = drafts.load()
-        if (loaded.isFailure) {
-            state = state.copy(phase = SessionPhase.RECOVERY_ERROR, message = "Не удалось прочитать черновик. Попробуйте ещё раз или удалите его.")
-            return
-        }
-        val draft = loaded.getOrNull()
-        if (draft == null) {
-            state = SessionUiState()
-            return
-        }
         recoveryJob = scope.launch {
+            val result = BoundedSessionDraftReads.reads.read { drafts.load() }
+            val loaded = when (result) {
+                SessionDraftReadResult.Busy -> {
+                    state = state.copy(phase = SessionPhase.RECOVERY_ERROR, message = "Чтение черновика ещё завершается. Подождите и попробуйте ещё раз.")
+                    return@launch
+                }
+                SessionDraftReadResult.TimedOut -> {
+                    state = state.copy(phase = SessionPhase.RECOVERY_ERROR, message = "Не удалось вовремя прочитать черновик. Попробуйте позже.")
+                    return@launch
+                }
+                is SessionDraftReadResult.Value -> result.value
+            }
+            if (loaded.isFailure) {
+                state = state.copy(phase = SessionPhase.RECOVERY_ERROR, message = "Не удалось прочитать черновик. Попробуйте ещё раз или удалите его.")
+                return@launch
+            }
+            val draft = loaded.getOrNull()
+            if (draft == null) {
+                state = SessionUiState()
+                return@launch
+            }
             try {
                 val saved = repository.find(draft.id)
                 if (saved == null) {
