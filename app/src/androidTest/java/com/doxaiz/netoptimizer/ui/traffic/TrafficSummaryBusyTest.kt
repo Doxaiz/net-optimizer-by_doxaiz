@@ -4,8 +4,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.doxaiz.netoptimizer.core.traffic.MobileRate
+import com.doxaiz.netoptimizer.core.traffic.DataSaverStatus
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -13,6 +15,21 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class TrafficSummaryBusyTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test fun appSpecificDataSaverStatusSupportsRetryWithoutClaimingGlobalState() {
+        val loading = mutableStateOf(true)
+        val status = mutableStateOf(DataSaverStatus.UNKNOWN)
+        var attempts = 0
+        compose.setContent { DataSaverAppStatus(status.value, loading.value) { attempts++ } }
+        compose.onNodeWithText("Фоновый трафик этого приложения: проверяем…").assertIsDisplayed()
+        compose.onNodeWithText("Повторить проверку").assertDoesNotExist()
+        compose.runOnIdle { loading.value = false }
+        compose.onNodeWithText("Фоновый трафик этого приложения: неизвестно").assertIsDisplayed()
+        compose.onNodeWithText("Повторить проверку").performClick()
+        compose.runOnIdle { org.junit.Assert.assertEquals(1, attempts); status.value = DataSaverStatus.ON_APP_EXEMPT }
+        compose.onNodeWithText("Фоновый трафик этого приложения: в исключениях").assertIsDisplayed()
+        compose.onNodeWithText("Повторить проверку").assertDoesNotExist()
+    }
 
     @Test fun unfinishedQueriesAreNotPresentedAsEmptyHistory() {
         compose.setContent { TrafficSummaryBusyMessage() }

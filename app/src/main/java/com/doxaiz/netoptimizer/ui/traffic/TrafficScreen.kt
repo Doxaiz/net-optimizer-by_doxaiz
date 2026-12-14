@@ -191,6 +191,7 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
     val optimizer = remember(monitor, scope) { LoadOptimizationController(context.applicationContext, scope) }
     val dataSaver = remember(context) { DataSaver(context.applicationContext) }
     var dataSaverStatus by remember(dataSaver) { mutableStateOf(DataSaverStatus.UNKNOWN) }
+    var dataSaverLoading by remember(dataSaver) { mutableStateOf(false) }
     var dataSaverRefresh by remember(dataSaver) { mutableLongStateOf(0L) }
     var shizukuReady by remember { mutableStateOf(ShizukuManager.isReady()) }
     var globalDataSaver by remember { mutableStateOf<Boolean?>(null) }
@@ -245,11 +246,15 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
     var foreground by remember(lifecycle) { mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) }
     LaunchedEffect(dataSaver, foreground, dataSaverRefresh) {
         dataSaverStatus = DataSaverStatus.UNKNOWN
+        dataSaverLoading = foreground
         if (foreground) {
             val request = dataSaverRefresh
             val result = BoundedDataSaverStatusReads.reads.read { dataSaver.status() }
             // A newer refresh can be requested before this effect is cancelled by recomposition.
-            if (foreground && request == dataSaverRefresh) dataSaverStatus = result
+            if (foreground && request == dataSaverRefresh) {
+                dataSaverStatus = result
+                dataSaverLoading = false
+            }
         }
     }
     var rateObservation by remember { mutableStateOf<MobileRateObservation?>(null) }
@@ -964,7 +969,8 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
                 onStartComparison = { comparisonTarget?.let { optimizer.start(it) } ?: run { optimizationMessage = "Проверьте адрес TCP-замера." } },
                 manualAppBusy = manualAppBusy, manualAppNotice = manualAppNotice,
                 onCancelOptimization = { manualAppJob?.cancel(); optimizationJob?.cancel(); optimizer.clear(); manualAppNotice = "Действие остановлено."; optimizationMessage = "Остановлено. Настройка могла измениться — проверьте её ниже." },
-                onDirectChange = { pendingDataSaver = it }, openDataSaver = { dataSaver.openSettings() })
+                onDirectChange = { pendingDataSaver = it }, openDataSaver = { dataSaver.openSettings() },
+                dataSaverLoading = dataSaverLoading, onRefreshDataSaver = { dataSaverRefresh++ })
         }
         item {
             DoxaizCard(accent = if (rate != null) AccentCyan else null) {
@@ -1169,6 +1175,21 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
     }
 }
 
+/** This is the app-specific restriction, not the global system switch. */
+@Composable
+internal fun DataSaverAppStatus(status: DataSaverStatus, loading: Boolean, onRefresh: () -> Unit) {
+    val value = if (loading) "проверяем…" else when (status) {
+        DataSaverStatus.OFF -> "без ограничений"
+        DataSaverStatus.ON -> "ограничен"
+        DataSaverStatus.ON_APP_EXEMPT -> "в исключениях"
+        DataSaverStatus.UNKNOWN -> "неизвестно"
+    }
+    Text("Фоновый трафик этого приложения: $value", style = MaterialTheme.typography.bodySmall)
+    if (!loading && status == DataSaverStatus.UNKNOWN) {
+        TextButton(onClick = onRefresh) { Text("Повторить проверку") }
+    }
+}
+
 @Composable
 private fun EndpointButton(label: String?, onEdit: () -> Unit, enabled: Boolean = true) {
     Column {
@@ -1198,7 +1219,9 @@ private fun LoadOptimizationCard(
     manualAppNotice: String?,
     onCancelOptimization: () -> Unit,
     onDirectChange: (Boolean) -> Unit,
-    openDataSaver: () -> Boolean
+    openDataSaver: () -> Boolean,
+    dataSaverLoading: Boolean,
+    onRefreshDataSaver: () -> Unit
 ) {
     val state = controller.state
     var settingsUnavailable by remember { mutableStateOf(false) }
@@ -1256,12 +1279,7 @@ private fun LoadOptimizationCard(
                 if (state.phase != LoadPhase.IDLE) TextButton(onClick = { controller.clear() }, enabled = !dataSaverBusy) { Text(if (state.phase == LoadPhase.BASELINE || state.phase == LoadPhase.CHECKING) "Отменить" else "Начать заново") }
             }
             HorizontalDivider()
-            Text("Фоновый трафик этого приложения: " + when (dataSaverStatus) {
-                DataSaverStatus.OFF -> "без ограничений"
-                DataSaverStatus.ON -> "ограничен"
-                DataSaverStatus.ON_APP_EXEMPT -> "в исключениях"
-                DataSaverStatus.UNKNOWN -> "неизвестно"
-            }, style = MaterialTheme.typography.bodySmall)
+            DataSaverAppStatus(dataSaverStatus, dataSaverLoading, onRefreshDataSaver)
             if (globalDataSaver != null) Text("Экономия трафика Android: " + if (globalDataSaver) "включена" else "выключена", style = MaterialTheme.typography.titleSmall)
             Text("На лимитных сетях ограничивает фоновые загрузки. Эффект не гарантирован.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (globalDataSaver != null) {

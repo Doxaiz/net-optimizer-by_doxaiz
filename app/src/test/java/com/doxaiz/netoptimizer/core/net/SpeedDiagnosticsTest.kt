@@ -23,6 +23,19 @@ class SpeedDiagnosticsTest {
         assertEquals(listOf(SpeedHint.INCOMPLETE, SpeedHint.SLOW_UPLOAD), SpeedDiagnostics.hints(result(null, 0.5)))
     }
 
+    @Test fun simpleAdviceUsesOnlyValidatedObservations() {
+        assertNull(speedQuickAdvice(result()))
+        assertNull(speedQuickAdvice(result(null, null)))
+        assertNull(speedQuickAdvice(result(1.0, 0.5).copy(status = SpeedStatus.NETWORK_CHANGED)))
+        assertEquals("В тесте скачивание ниже 2 Мбит/с. Проверьте загрузки и повторите тест.", speedQuickAdvice(result(1.0, null)))
+        assertEquals("В тесте отдача ниже 1 Мбит/с. Проверьте отправку файлов и повторите тест.", speedQuickAdvice(result(null, 0.5)))
+        assertEquals("В тесте скачивание ниже 2, отдача ниже 1 Мбит/с. Проверьте загрузки и повторите тест.", speedQuickAdvice(result(1.0, 0.5)))
+        val latency = LoadedLatency(20, 121, 3, 3)
+        assertEquals("В тесте TCP-задержка выросла при скачивании. Приостановите загрузки и повторите тест.", speedQuickAdvice(result(latency = latency)))
+        assertNull(speedQuickAdvice(result(down = null, latency = latency)))
+        assertNull(speedQuickAdvice(result(latency = latency.copy(loadedSuccesses = 2))))
+    }
+
     @Test fun speedThresholdsAreStrictAndSeparate() {
         assertEquals(listOf(SpeedHint.SLOW_DOWNLOAD, SpeedHint.SLOW_UPLOAD), SpeedDiagnostics.hints(result(1.99, 0.99)))
         assertEquals(listOf(SpeedHint.NO_STRONG_INDICATION), SpeedDiagnostics.hints(result(2.0, 1.0)))

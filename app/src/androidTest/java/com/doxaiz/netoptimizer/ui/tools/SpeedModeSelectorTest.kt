@@ -59,6 +59,17 @@ class SpeedModeSelectorTest {
         }
     }
 
+    @Test fun shortAdviceUsesMeasuredDirectionWithoutInventingResult() {
+        val result = mutableStateOf(SpeedResult(null, null, SpeedStatus.COMPLETED))
+        compose.setContent { SpeedQuickAdviceCard(result.value) }
+        val text = "В тесте скачивание ниже 2 Мбит/с. Проверьте загрузки и повторите тест."
+        compose.onNodeWithText(text).assertDoesNotExist()
+        compose.runOnIdle { result.value = SpeedResult(1.0, null, SpeedStatus.COMPLETED) }
+        compose.onNodeWithText(text).assertIsDisplayed()
+        compose.runOnIdle { result.value = result.value.copy(status = SpeedStatus.NETWORK_CHANGED) }
+        compose.onNodeWithText(text).assertDoesNotExist()
+    }
+
     @Test fun selectingModeOnlyChangesSelection() {
         val selected = mutableStateOf(SpeedTestMode.ECONOMY)
         var changes = 0

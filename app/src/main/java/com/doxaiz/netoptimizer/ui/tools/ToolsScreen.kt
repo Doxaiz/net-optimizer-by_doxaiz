@@ -76,6 +76,7 @@ import com.doxaiz.netoptimizer.core.net.SpeedTestMode
 import com.doxaiz.netoptimizer.core.net.SpeedDirection
 import com.doxaiz.netoptimizer.core.net.BatteryHealth
 import com.doxaiz.netoptimizer.core.net.SpeedDiagnostics
+import com.doxaiz.netoptimizer.core.net.speedQuickAdvice
 import com.doxaiz.netoptimizer.core.net.SpeedComparisonStatus
 import com.doxaiz.netoptimizer.core.net.SpeedResultNetwork
 import com.doxaiz.netoptimizer.core.net.SpeedDisplayStatus
@@ -523,6 +524,7 @@ fun ToolsScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foregroun
                             TextButton(onClick = { speedJob?.cancel() }) { Text("Остановить спидтест") }
                         }
                         if (speedCancelled && !speedTesting) Text("Спидтест остановлен.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (!details) speed?.let { SpeedQuickAdviceCard(it) }
                         if (details) speed?.let { SpeedLatencyDetails(it) }
                         if (details) Text("TCP-соединения к 1.1.1.1:443 до и во время каждого обмена с Cloudflare. При отдаче учитывается запись в поток, не подтверждение доставки. Это не ICMP-пинг; короткий тест может не насытить канал, а другие приложения и маршруты влияют на результат. Это не диагноз буферблата.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         if (details) speed?.let { result -> SpeedHints(result) }
@@ -715,6 +717,11 @@ internal fun SpeedModeSelector(mode: SpeedTestMode, enabled: Boolean, onSelect: 
                 label = { Text("${option.label} · до ${option.payloadMegabytes} МБ") })
         }
     }
+}
+
+@Composable
+internal fun SpeedQuickAdviceCard(result: SpeedResult) {
+    speedQuickAdvice(result)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
 }
 
 @Composable
