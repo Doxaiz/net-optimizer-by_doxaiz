@@ -47,6 +47,18 @@ class SessionInsightsTest {
         assertEquals(listOf(0, 1, 2), SessionInsights.historyValues(" 0 ,invalid, +1, -0,2" ).distinct())
     }
 
+    @Test fun legacyTailParsingMatchesForwardReferenceIncludingEmptyTokens() {
+        val tokens = listOf("", " ", "\t+0", "-0", "-1", "abc", "+", "2147483647", "2147483648", " 42 ", "\u2003+7\u2003")
+        val random = java.util.Random(82)
+        repeat(1_000) {
+            val encoded = List(random.nextInt(400)) { tokens[random.nextInt(tokens.size)] }.joinToString(",")
+            val expected = encoded.split(',').mapNotNull { it.trim().toIntOrNull()?.takeIf { value -> value >= 0 } }.takeLast(120)
+            assertEquals(expected, SessionInsights.historyValues(encoded))
+        }
+        assertEquals((1..120).toList(), SessionInsights.historyValues("old,".repeat(100_000) + (1..120).joinToString(",")))
+        assertEquals(listOf(7), SessionInsights.historyValues("7," + "bad,".repeat(10_000)))
+    }
+
     @Test fun durationIncludesSecondsAndHours() {
         assertEquals("0 мин 05 с", SessionInsights.formatDuration(5))
         assertEquals("1 мин 00 с", SessionInsights.formatDuration(60))

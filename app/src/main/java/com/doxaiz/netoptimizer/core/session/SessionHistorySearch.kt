@@ -16,7 +16,13 @@ internal object SessionHistorySearch {
 
     /** Preserve selection order while dropping records absent from a successfully loaded snapshot. */
     fun reconcileSelection(sessions: List<SessionEntity>, selected: Collection<Long>): List<Long> {
-        val existing = sessions.mapTo(HashSet()) { it.id }
+        if (selected.isEmpty()) return emptyList()
+        val wanted = selected.toHashSet()
+        val existing = HashSet<Long>()
+        for (session in sessions) {
+            if (session.id in wanted) existing.add(session.id)
+            if (existing.size == wanted.size) break
+        }
         return selected.distinct().filter { it in existing }.takeLast(2)
     }
 
@@ -25,8 +31,20 @@ internal object SessionHistorySearch {
 
     /** Count only selected records that still exist but are hidden by the current filter. */
     fun hiddenSelectionCount(sessions: List<SessionEntity>, shown: List<SessionEntity>, selected: Collection<Long>): Int {
-        val existing = sessions.mapTo(HashSet()) { it.id }
-        val visible = shown.mapTo(HashSet()) { it.id }
-        return selected.toSet().count { it in existing && it !in visible }
+        val wanted = selected.toHashSet()
+        if (wanted.isEmpty()) return 0
+        // Only selected IDs matter. Avoid allocating two sets proportional to
+        // the whole history each time the user changes a filter.
+        val hidden = HashSet<Long>()
+        for (session in sessions) {
+            if (session.id in wanted) hidden.add(session.id)
+            if (hidden.size == wanted.size) break
+        }
+        if (hidden.isEmpty()) return 0
+        for (session in shown) {
+            hidden.remove(session.id)
+            if (hidden.isEmpty()) return 0
+        }
+        return hidden.size
     }
 }

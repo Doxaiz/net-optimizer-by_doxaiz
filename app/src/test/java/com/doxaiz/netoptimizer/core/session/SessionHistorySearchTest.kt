@@ -36,6 +36,21 @@ class SessionHistorySearchTest {
         assertEquals(0, SessionHistorySearch.hiddenSelectionCount(sessions, sessions, listOf(1, 2, 999)))
         assertEquals(2, SessionHistorySearch.hiddenSelectionCount(sessions, emptyList(), listOf(1, 2)))
     }
+    @Test fun hiddenSelectionMatchesSetSemanticsIncludingDuplicateIds() {
+        val random = java.util.Random(73)
+        repeat(1_000) {
+            val all = List(random.nextInt(40)) { record(random.nextInt(20).toLong(), "", "", "") }
+            val shown = List(random.nextInt(40)) { record(random.nextInt(25).toLong(), "", "", "") }
+            val selected = List(random.nextInt(20)) { random.nextInt(30).toLong() }
+            val existing = all.map { it.id }.toSet()
+            val visible = shown.map { it.id }.toSet()
+            assertEquals(selected.toSet().count { it in existing && it !in visible },
+                SessionHistorySearch.hiddenSelectionCount(all, shown, selected))
+            assertEquals(selected.distinct().filter { it in existing }.takeLast(2),
+                SessionHistorySearch.reconcileSelection(all, selected))
+        }
+    }
+
     @Test fun selectionIsOrderedBoundedAndReconciledOnlyAgainstRealHistory() {
         assertEquals(listOf(2L, 3L), SessionHistorySearch.toggleSelection(listOf(1, 2), 3))
         assertEquals(listOf(2L), SessionHistorySearch.toggleSelection(listOf(1, 2), 1))

@@ -50,13 +50,16 @@ object SessionInsights {
 
     /** Stored series consists of successful batch averages; it has no timestamps or failed batches. */
     fun historyValues(encoded: String): List<Int> {
-        // Legacy or damaged rows may contain far more than 120 values. Do not
-        // allocate a list for every token just to draw the tail of the graph.
+        // Walk backward until the visible tail is complete. Legacy rows can be
+        // very large; parsing their older values on the UI thread adds no data.
         val recent = java.util.ArrayDeque<Int>(120)
-        encoded.splitToSequence(',').forEach { token ->
-            val value = token.trim().toIntOrNull()?.takeIf { it >= 0 } ?: return@forEach
-            if (recent.size == 120) recent.removeFirst()
-            recent.addLast(value)
+        var end = encoded.length
+        while (end >= 0 && recent.size < 120) {
+            val separator = encoded.lastIndexOf(',', end - 1)
+            val value = encoded.substring(separator + 1, end).trim().toIntOrNull()
+            if (value != null && value >= 0) recent.addFirst(value)
+            if (separator < 0) break
+            end = separator
         }
         return recent.toList()
     }

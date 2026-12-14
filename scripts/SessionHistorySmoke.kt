@@ -8,13 +8,22 @@ fun main() {
     check(SessionInsights.historyValues(encoded) == (99_881..100_000).toList())
     check(SessionInsights.historyValues("0,-1,invalid, +1,2147483647,2147483648") == listOf(0, 1, Int.MAX_VALUE))
     check(SessionInsights.historyValues("").isEmpty())
+    check(SessionInsights.historyValues(",,0,,,1,,") == listOf(0, 1))
+    check(SessionInsights.historyValues(" ,\t+0002 , -0, 2147483648, +,  7 ") == listOf(2, 0, 7))
+    val oldPrefix = "bad,".repeat(1_000_000)
+    val completeTail = (1..120).joinToString(",")
+    check(SessionInsights.historyValues(oldPrefix + completeTail) == (1..120).toList())
+    check(SessionInsights.historyValues("7," + "bad,".repeat(10_000)) == listOf(7))
     val random = java.util.Random(41)
-    repeat(300) {
+    repeat(1_000) {
         val input = List(random.nextInt(400)) {
-            when (random.nextInt(6)) {
+            when (random.nextInt(10)) {
                 0 -> "bad"
                 1 -> "-1"
                 2 -> " 2147483648 "
+                3 -> ""
+                4 -> "-0"
+                5 -> "\u2003+7\u2003"
                 else -> " ${random.nextInt(10_000)} "
             }
         }.joinToString(",")
@@ -47,5 +56,5 @@ fun main() {
     val range = SessionInsights.historyRange((0..130).toList())!!
     check(range.count == 120 && range.latestMs == 130 && range.minimumMs == 11 && range.maximumMs == 130)
     check(SessionInsights.historyRange(listOf(Int.MAX_VALUE, -1, 0))?.maximumMs == Int.MAX_VALUE)
-    println("Session history: bounded tail of 100,000 values; 300 randomized legacy cases and 10,000 connection totals checked")
+    println("Session history: bounded tail of 100,000 values; 1,000 randomized legacy cases and 10,000 connection totals checked")
 }
