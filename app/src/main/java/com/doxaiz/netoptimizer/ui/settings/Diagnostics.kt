@@ -27,11 +27,13 @@ fun Diagnostics(onContinue: (() -> Unit)? = null) {
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = {
-                    context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
-                        type = "text/plain"
-                        putExtra(Intent.EXTRA_SUBJECT, "Net Optimizer — диагностика")
-                        putExtra(Intent.EXTRA_TEXT, report)
-                    }, "Поделиться отчётом"))
+                    runCatching {
+                        context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_SUBJECT, "Net Optimizer — диагностика")
+                            putExtra(Intent.EXTRA_TEXT, report)
+                        }, "Поделиться отчётом"))
+                    }
                 }) { Text("Поделиться") }
                 OutlinedButton(onClick = { CrashLog.clear(context); report = null }) { Text("Удалить") }
             }
