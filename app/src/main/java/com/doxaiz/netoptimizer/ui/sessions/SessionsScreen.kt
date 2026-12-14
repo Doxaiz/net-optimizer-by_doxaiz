@@ -26,6 +26,8 @@ import com.doxaiz.netoptimizer.core.session.MetricLevel
 import com.doxaiz.netoptimizer.core.session.SessionController
 import com.doxaiz.netoptimizer.core.session.SessionExportWriter
 import com.doxaiz.netoptimizer.core.session.SessionInsights
+import com.doxaiz.netoptimizer.core.session.SessionLiveSummaries
+import com.doxaiz.netoptimizer.core.session.SessionProgress
 import com.doxaiz.netoptimizer.core.session.SessionExportResult
 import com.doxaiz.netoptimizer.core.session.SessionExports
 import com.doxaiz.netoptimizer.core.session.SessionHistorySearch
@@ -145,6 +147,9 @@ fun SessionsScreen(modifier: Modifier = Modifier, controller: SessionController,
                     Text("TCP до Яндекса · успешных серий: ${state.progress.sampleCount}. При сворачивании или заряде ниже 20% — пауза.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (details) Text("Черновик записывается примерно каждые 5 секунд и при паузе. При сбое запись может потеряться; восстановленная сессия будет на паузе.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (state.message.isNotEmpty()) Text(state.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (state.phase == SessionPhase.RUNNING || state.phase == SessionPhase.PAUSED) {
+                        SessionLiveProgress(state.progress)
+                    }
                     when (state.phase) {
                         SessionPhase.IDLE, SessionPhase.PAUSED -> {
                             Button(onClick = {
@@ -263,6 +268,20 @@ fun SessionsScreen(modifier: Modifier = Modifier, controller: SessionController,
                 }
             }) { Text("Удалить") } },
             dismissButton = { TextButton(onClick = { deleteId = null }) { Text("Отмена") } })
+    }
+}
+
+/** Previous results remain historical and may predate a pause or network change. */
+@Composable
+internal fun SessionLiveProgress(progress: SessionProgress) {
+    val summary = SessionLiveSummaries.from(progress)
+    if (summary == null) {
+        Text("Пока нет успешных серий.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    } else {
+        Text(summary.latest, style = MaterialTheme.typography.bodyMedium)
+        summary.change?.let {
+            Text("$it Условия могли измениться.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 

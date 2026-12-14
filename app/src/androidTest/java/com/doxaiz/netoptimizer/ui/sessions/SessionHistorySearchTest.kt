@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.doxaiz.netoptimizer.core.data.SessionEntity
 import com.doxaiz.netoptimizer.core.session.SessionHistoryRange
+import com.doxaiz.netoptimizer.core.session.SessionProgress
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -52,6 +53,17 @@ class SessionHistorySearchTest {
         compose.onNodeWithText("Найдено: 1").assertIsDisplayed()
         compose.onNodeWithText("Только закреплённые").performClick().assertIsNotSelected()
         compose.onNodeWithText("Выбрано вне фильтра: 1").assertDoesNotExist()
+    }
+
+    @Test fun liveProgressSeparatesPreviousSuccessfulSeriesFromMissingData() {
+        val progress = mutableStateOf(SessionProgress())
+        compose.setContent { Column { SessionLiveProgress(progress.value) } }
+        compose.onNodeWithText("Пока нет успешных серий.").assertIsDisplayed()
+        compose.runOnIdle { progress.value = progress.value.addCompleted(40, 6, 6).addCompleted(60, 6, 4) }
+        compose.onNodeWithText("Последняя успешная серия: 60 мс. Это не текущий пинг игры.").assertIsDisplayed()
+        compose.onNodeWithText("Последняя успешная серия выше предыдущей на 20 мс. Условия могли измениться.").assertIsDisplayed()
+        compose.runOnIdle { progress.value = progress.value.addCompleted(-1, 6, 0) }
+        compose.onNodeWithText("Последняя успешная серия: 60 мс. Это не текущий пинг игры.").assertIsDisplayed()
     }
 
     @Test fun historyRangeProvidesTextWithoutInventingUnknownValues() {
