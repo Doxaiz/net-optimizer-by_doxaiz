@@ -1,5 +1,9 @@
 package com.doxaiz.netoptimizer.ui.traffic
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Intent
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
@@ -29,7 +33,16 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.doxaiz.netoptimizer.core.shizuku.ShizukuManager
+import com.doxaiz.netoptimizer.core.dns.DnsBenchmark
+import com.doxaiz.netoptimizer.core.dns.DnsServer
 import com.doxaiz.netoptimizer.core.net.CellularNetwork
+import com.doxaiz.netoptimizer.core.net.KeepAliveEngine
+import com.doxaiz.netoptimizer.core.net.KeepAliveStatus
+import com.doxaiz.netoptimizer.core.net.OptimizationProfile
+import com.doxaiz.netoptimizer.core.net.PrivateDnsRecommendation
+import com.doxaiz.netoptimizer.core.net.SpeedAdvice
+import com.doxaiz.netoptimizer.core.net.SpeedTester
+import com.doxaiz.netoptimizer.core.net.description
 import com.doxaiz.netoptimizer.core.traffic.AppTraffic
 import com.doxaiz.netoptimizer.core.traffic.BatchStop
 import com.doxaiz.netoptimizer.core.traffic.StopOutcome
@@ -49,6 +62,11 @@ import com.doxaiz.netoptimizer.core.traffic.TrafficSort
 import com.doxaiz.netoptimizer.core.traffic.TrafficWindow
 import com.doxaiz.netoptimizer.core.traffic.LoadComparison
 import com.doxaiz.netoptimizer.core.traffic.ComparisonEndpoint
+import com.doxaiz.netoptimizer.core.traffic.ComparisonEndpointStore
+import com.doxaiz.netoptimizer.core.traffic.MobileLoadEntry
+import com.doxaiz.netoptimizer.core.traffic.TcpComparisonEntry
+import com.doxaiz.netoptimizer.core.traffic.TrafficHistoryCodec
+import com.doxaiz.netoptimizer.core.traffic.TrafficHistoryStore
 import com.doxaiz.netoptimizer.core.traffic.LoadOptimizationController
 import com.doxaiz.netoptimizer.core.traffic.LoadPhase
 import com.doxaiz.netoptimizer.core.traffic.LoadSample
@@ -100,11 +118,50 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
     var compareManual by remember { mutableStateOf(false) }
     var compareAutomatic by remember { mutableStateOf(true) }
     val endpointPreferences = remember(context) { context.applicationContext.getSharedPreferences("comparison_endpoint", android.content.Context.MODE_PRIVATE) }
+    val endpointStore = remember(context) { ComparisonEndpointStore(context) }
+    var recentEndpoints by remember { mutableStateOf(endpointStore.recent()) }
+    val historyStore = remember(context) { TrafficHistoryStore(context) }
+    var loadHistory by remember { mutableStateOf(historyStore.loadEntries()) }
+    var tcpHistory by remember { mutableStateOf(historyStore.tcpEntries()) }
+    var historyExpanded by rememberSaveable { mutableStateOf(false) }
+    var selectedProfile by rememberSaveable { mutableStateOf(OptimizationProfile.GAMING) }
+    val keepAliveEngine = remember(context) { KeepAliveEngine(context) }
+    val keepAliveState by keepAliveEngine.state.collectAsState()
+    var dnsScanning by remember { mutableStateOf(false) }
+    var fastestDns by remember { mutableStateOf<DnsServer?>(null) }
+    var turboNotice by remember { mutableStateOf<String?>(null) }
+    var dnsJob by remember { mutableStateOf<Job?>(null) }
+    var speedTesting by remember { mutableStateOf(false) }
+    var speedJob by remember { mutableStateOf<Job?>(null) }
+    var speedSummary by remember { mutableStateOf<String?>(null) }
     var comparisonHost by rememberSaveable { mutableStateOf(if (endpointPreferences.contains("host")) endpointPreferences.getString("host", "") ?: "" else ComparisonEndpoint.DEFAULT_HOST) }
     var comparisonPort by rememberSaveable { mutableStateOf(if (endpointPreferences.contains("port")) endpointPreferences.getString("port", "") ?: "" else ComparisonEndpoint.DEFAULT_PORT) }
     var endpointEditorOpen by remember { mutableStateOf(false) }
     var endpointDraftHost by remember { mutableStateOf("") }
     var endpointDraftPort by remember { mutableStateOf("") }
+    val optimizerState = optimizer.state
+    LaunchedEffect(optimizerState.phase, optimizerState.before, optimizerState.after) {
+        if (optimizerState.phase == LoadPhase.RESULT) {
+            val before = optimizerState.before
+            val after = optimizerState.after
+            val delta = if (before != null && after != null) LoadComparison.delta(before, after) else null
+            if (before != null && after != null && delta != null) {
+                val ep = optimizerState.endpoint ?: "$comparisonHost:$comparisonPort"
+                tcpHistory = historyStore.addTcpEntry(
+                    TcpComparisonEntry(
+                        timestampMs = System.currentTimeMillis(),
+                        endpoint = ep,
+                        resolvedEndpoint = optimizerState.resolvedEndpoint ?: ep,
+                        beforeAvgMs = before.averageMs,
+                        beforeJitterMs = before.jitterMs,
+                        afterAvgMs = after.averageMs,
+                        afterJitterMs = after.jitterMs,
+                        deltaMs = delta
+                    )
+                )
+            }
+        }
+    }
     var manualComparisonRequested by rememberSaveable { mutableStateOf(false) }
     var manualPickerOpen by remember { mutableStateOf(false) }
     var manualAppQuery by remember { mutableStateOf("") }
@@ -180,6 +237,9 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
                         loadJob?.cancel(); loadJob = null
                         loadMeasuring = false; loadResult = null
                     }
+                    keepAliveEngine.stop()
+                    dnsJob?.cancel(); dnsJob = null; dnsScanning = false
+                    speedJob?.cancel(); speedJob = null; speedTesting = false
                     optimizer.onStop()
                     pendingStop = null; pendingBatch = false; pendingDataSaver = null; pendingOptimization = false
                     pendingManualApp = null; manualPickerOpen = false; endpointEditorOpen = false
@@ -422,6 +482,34 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
                         label = { Text("TCP-порт") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true, modifier = Modifier.fillMaxWidth())
                     if (draftTarget == null) Text("Проверьте адрес и порт от 1 до 65535.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    Text("Быстрый выбор", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        ComparisonEndpoint.PRESETS.forEach { preset ->
+                            val selected = draftTarget?.host.equals(preset.host, ignoreCase = true) && draftTarget?.port == preset.port
+                            FilterChip(
+                                selected = selected,
+                                onClick = { endpointDraftHost = preset.host; endpointDraftPort = preset.port.toString() },
+                                label = { Text("${preset.name} (${preset.host})") }
+                            )
+                        }
+                    }
+                    if (recentEndpoints.isNotEmpty()) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text("Недавние", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            TextButton(onClick = { endpointStore.clearRecent(); recentEndpoints = emptyList() }) { Text("Очистить") }
+                        }
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            recentEndpoints.forEach { recent ->
+                                val label = ComparisonEndpoint.label(recent)
+                                val selected = draftTarget != null && ComparisonEndpoint.label(draftTarget).equals(label, ignoreCase = true)
+                                FilterChip(
+                                    selected = selected,
+                                    onClick = { endpointDraftHost = recent.host; endpointDraftPort = recent.port.toString() },
+                                    label = { Text(label) }
+                                )
+                            }
+                        }
+                    }
                     TextButton(onClick = { endpointDraftHost = ComparisonEndpoint.DEFAULT_HOST; endpointDraftPort = ComparisonEndpoint.DEFAULT_PORT }) { Text("По умолчанию") }
                 }
             },
@@ -430,6 +518,7 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
                     comparisonHost = draftTarget.host
                     comparisonPort = draftTarget.port.toString()
                     endpointPreferences.edit().putString("host", comparisonHost).putString("port", comparisonPort).apply()
+                    recentEndpoints = endpointStore.record(draftTarget)
                     endpointEditorOpen = false
                 }
             }) { Text("Применить адрес") } },
@@ -758,7 +847,19 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
                             loadJob = scope.launch {
                                 try {
                                     val result = monitor.measureMobileLoad()
-                                    if (sequence == loadSequence) loadResult = result
+                                    if (sequence == loadSequence) {
+                                        loadResult = result
+                                        if (result is MobileLoadResult.Success) {
+                                            loadHistory = historyStore.addLoadEntry(
+                                                MobileLoadEntry(
+                                                    timestampMs = System.currentTimeMillis(),
+                                                    durationMs = result.sample.durationMs,
+                                                    received = result.sample.received,
+                                                    sent = result.sample.sent
+                                                )
+                                            )
+                                        }
+                                    }
                                 } finally {
                                     if (sequence == loadSequence) { loadMeasuring = false; loadJob = null }
                                 }
@@ -785,6 +886,197 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
                     if (details && history.size >= 2) {
                         TrafficGraph(history)
                         Text("Приём — голубой · отдача — фиолетовый; последние до 30 снимков", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+        item {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("ТУРБО-ПРОФИЛЬ (БЕЗ SHIZUKU)", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OptimizationProfile.entries.forEach { profile ->
+                            FilterChip(
+                                selected = selectedProfile == profile,
+                                onClick = {
+                                    selectedProfile = profile
+                                    if (keepAliveState != KeepAliveStatus.STOPPED) {
+                                        keepAliveEngine.start(scope, profile.keepAliveProfile)
+                                    }
+                                },
+                                label = { Text(profile.label) }
+                            )
+                        }
+                    }
+                    Text(selectedProfile.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    val keepAliveRunning = keepAliveState != KeepAliveStatus.STOPPED
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = {
+                                if (keepAliveRunning) {
+                                    keepAliveEngine.stop()
+                                    turboNotice = "Keep-Alive остановлен."
+                                } else {
+                                    keepAliveEngine.start(scope, selectedProfile.keepAliveProfile)
+                                    turboNotice = "Keep-Alive запущен (${selectedProfile.keepAliveProfile.label}). Работает, пока приложение открыто."
+                                }
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(if (keepAliveRunning) "Стоп Keep-Alive" else "Keep-Alive")
+                        }
+                        OutlinedButton(
+                            enabled = !dnsScanning,
+                            onClick = {
+                                dnsJob?.cancel()
+                                dnsScanning = true
+                                turboNotice = "Измеряем задержку публичных DNS..."
+                                dnsJob = scope.launch {
+                                    try {
+                                        val results = DnsBenchmark(context).benchmarkAll()
+                                        val best = PrivateDnsRecommendation.fastest(results)
+                                        fastestDns = best
+                                        turboNotice = if (best != null) {
+                                            val dot = PrivateDnsRecommendation.forServer(best)
+                                            if (dot != null) "Быстрейший DNS: ${best.name} (${best.ms} мс) · Private DNS: ${dot.hostname}"
+                                            else "Быстрейший DNS: ${best.name} (${best.ms} мс)."
+                                        } else {
+                                            "Не удалось измерить DNS. Проверьте мобильную сеть."
+                                        }
+                                    } finally {
+                                        dnsScanning = false
+                                        dnsJob = null
+                                    }
+                                }
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(if (dnsScanning) "Подбор..." else "Лучший DNS")
+                        }
+                    }
+                    if (keepAliveRunning) {
+                        Text(
+                            "Keep-Alive: ${keepAliveState.description()}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = AccentCyan
+                        )
+                    }
+                    fastestDns?.let { best ->
+                        val provider = PrivateDnsRecommendation.forServer(best)
+                        if (provider != null) {
+                            OutlinedButton(
+                                onClick = {
+                                    val cm = context.getSystemService(ClipboardManager::class.java)
+                                    cm?.setPrimaryClip(ClipData.newPlainText("Private DNS", provider.hostname))
+                                    turboNotice = "Скопировано: ${provider.hostname}. Вставьте в «Частный DNS» в настройках Android."
+                                    runCatching {
+                                        context.startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                    }.onFailure {
+                                        runCatching {
+                                            context.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                        }
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Скопировать ${provider.hostname} и открыть настройки")
+                            }
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { dataSaver.openSettings() }, modifier = Modifier.weight(1f)) {
+                            Text("Экономия трафика")
+                        }
+                        OutlinedButton(onClick = { manualAppQuery = ""; manualPickerOpen = true }, modifier = Modifier.weight(1f)) {
+                            Text("Убрать фон")
+                        }
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            if (speedTesting) {
+                                speedJob?.cancel(); speedJob = null; speedTesting = false
+                                speedSummary = "Тест скорости отменён."
+                            } else {
+                                speedTesting = true
+                                speedSummary = "Измеряем скорость загрузки/отдачи и задержку под нагрузкой..."
+                                speedJob = scope.launch {
+                                    try {
+                                        val res = SpeedTester(context).test()
+                                        speedSummary = SpeedAdvice.summarize(res)
+                                    } catch (e: CancellationException) {
+                                        throw e
+                                    } catch (_: Exception) {
+                                        speedSummary = "Не удалось выполнить тест скорости."
+                                    } finally {
+                                        speedTesting = false
+                                        speedJob = null
+                                    }
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(if (speedTesting) "Отменить тест скорости" else "Тест скорости и буферблата")
+                    }
+                    speedSummary?.let {
+                        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
+                    }
+                    turboNotice?.let {
+                        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+        if (loadHistory.isNotEmpty() || tcpHistory.isNotEmpty()) {
+            item {
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text("ИСТОРИЯ ЗАМЕРОВ (${loadHistory.size + tcpHistory.size})", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            TextButton(onClick = { historyExpanded = !historyExpanded }) {
+                                Text(if (historyExpanded) "Свернуть" else "Показать")
+                            }
+                        }
+                        if (historyExpanded) {
+                            if (loadHistory.isNotEmpty()) {
+                                Text("Короткие замеры трафика", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                loadHistory.take(5).forEach { entry ->
+                                    Text(
+                                        "• ${entry.durationMs / 1000} с · ↓ ${formatBytes(entry.received)} · ↑ ${formatBytes(entry.sent)} (в среднем ↓ ${formatRate(entry.rxPerSecond)})",
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
+                            }
+                            if (tcpHistory.isNotEmpty()) {
+                                Text("TCP-сравнения задержки", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                tcpHistory.take(5).forEach { entry ->
+                                    val sign = if (entry.deltaMs > 0) "+" else ""
+                                    Text(
+                                        "• ${entry.endpoint}: ${entry.beforeAvgMs} → ${entry.afterAvgMs} мс (${sign}${entry.deltaMs} мс)",
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
+                            }
+                            Text("Хранится локально на телефоне (до 20 записей каждого типа). Разница замеров не доказывает причину.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = {
+                                val text = TrafficHistoryCodec.exportText(loadHistory, tcpHistory)
+                                runCatching {
+                                    context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+                                        type = "text/plain"
+                                        putExtra(Intent.EXTRA_SUBJECT, "Net Optimizer — история замеров")
+                                        putExtra(Intent.EXTRA_TEXT, text)
+                                    }, "Поделиться историей замеров"))
+                                }
+                            }) { Text("Поделиться") }
+                            TextButton(onClick = {
+                                historyStore.clearAll()
+                                loadHistory = emptyList()
+                                tcpHistory = emptyList()
+                                historyExpanded = false
+                            }) { Text("Очистить") }
+                        }
                     }
                 }
             }
