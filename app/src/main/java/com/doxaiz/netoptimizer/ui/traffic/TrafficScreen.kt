@@ -41,6 +41,7 @@ import com.doxaiz.netoptimizer.core.net.KeepAliveStatus
 import com.doxaiz.netoptimizer.core.net.OptimizationProfile
 import com.doxaiz.netoptimizer.core.net.PrivateDnsRecommendation
 import com.doxaiz.netoptimizer.core.net.SpeedAdvice
+import com.doxaiz.netoptimizer.core.net.SpeedStatus
 import com.doxaiz.netoptimizer.core.net.SpeedTester
 import com.doxaiz.netoptimizer.core.net.description
 import com.doxaiz.netoptimizer.core.traffic.AppTraffic
@@ -64,6 +65,7 @@ import com.doxaiz.netoptimizer.core.traffic.LoadComparison
 import com.doxaiz.netoptimizer.core.traffic.ComparisonEndpoint
 import com.doxaiz.netoptimizer.core.traffic.ComparisonEndpointStore
 import com.doxaiz.netoptimizer.core.traffic.MobileLoadEntry
+import com.doxaiz.netoptimizer.core.traffic.SpeedTestEntry
 import com.doxaiz.netoptimizer.core.traffic.TcpComparisonEntry
 import com.doxaiz.netoptimizer.core.traffic.TrafficHistoryCodec
 import com.doxaiz.netoptimizer.core.traffic.TrafficHistoryStore
@@ -123,6 +125,7 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
     val historyStore = remember(context) { TrafficHistoryStore(context) }
     var loadHistory by remember { mutableStateOf(historyStore.loadEntries()) }
     var tcpHistory by remember { mutableStateOf(historyStore.tcpEntries()) }
+    var speedHistory by remember { mutableStateOf(historyStore.speedEntries()) }
     var historyExpanded by rememberSaveable { mutableStateOf(false) }
     var selectedProfile by rememberSaveable { mutableStateOf(OptimizationProfile.GAMING) }
     val keepAliveEngine = remember(context) { KeepAliveEngine(context) }
@@ -1003,6 +1006,16 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
                                     try {
                                         val res = SpeedTester(context).test()
                                         speedSummary = SpeedAdvice.summarize(res)
+                                        if (res.status == SpeedStatus.COMPLETED && (res.downloadMbps != null || res.uploadMbps != null)) {
+                                            speedHistory = historyStore.addSpeedEntry(
+                                                SpeedTestEntry(
+                                                    timestampMs = System.currentTimeMillis(),
+                                                    downloadMbps = res.downloadMbps,
+                                                    uploadMbps = res.uploadMbps,
+                                                    bufferbloatMs = res.downloadLatency?.differenceMs
+                                                )
+                                            )
+                                        }
                                     } catch (e: CancellationException) {
                                         throw e
                                     } catch (_: Exception) {
@@ -1027,12 +1040,12 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
                 }
             }
         }
-        if (loadHistory.isNotEmpty() || tcpHistory.isNotEmpty()) {
+        if (loadHistory.isNotEmpty() || tcpHistory.isNotEmpty() || speedHistory.isNotEmpty()) {
             item {
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text("ИСТОРИЯ ЗАМЕРОВ (${loadHistory.size + tcpHistory.size})", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("ИСТОРИЯ ЗАМЕРОВ (${loadHistory.size + tcpHistory.size + speedHistory.size})", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             TextButton(onClick = { historyExpanded = !historyExpanded }) {
                                 Text(if (historyExpanded) "Свернуть" else "Показать")
                             }
@@ -1057,11 +1070,20 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
                                     )
                                 }
                             }
+                            if (speedHistory.isNotEmpty()) {
+                                Text("Тесты скорости и буферблата", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                speedHistory.take(5).forEach { entry ->
+                                    val down = entry.downloadMbps?.let { String.format(java.util.Locale.US, "%.1f Мбит/с", it) } ?: "—"
+                                    val up = entry.uploadMbps?.let { String.format(java.util.Locale.US, "%.1f Мбит/с", it) } ?: "—"
+                                    val bloat = entry.bufferbloatMs?.let { d -> " · буферблат ${if (d > 0) "+" else ""}${d} мс" } ?: ""
+                                    Text("• ↓ $down · ↑ $up$bloat", style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
                             Text("Хранится локально на телефоне (до 20 записей каждого типа). Разница замеров не доказывает причину.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(onClick = {
-                                val text = TrafficHistoryCodec.exportText(loadHistory, tcpHistory)
+                                val text = TrafficHistoryCodec.exportText(loadHistory, tcpHistory, speeds = speedHistory)
                                 runCatching {
                                     context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
                                         type = "text/plain"
@@ -1074,6 +1096,7 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
                                 historyStore.clearAll()
                                 loadHistory = emptyList()
                                 tcpHistory = emptyList()
+                                speedHistory = emptyList()
                                 historyExpanded = false
                             }) { Text("Очистить") }
                         }

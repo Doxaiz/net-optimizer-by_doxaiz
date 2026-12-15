@@ -77,4 +77,18 @@ class TrafficHistoryTest {
         assertTrue(text.contains("yandex.ru:443 (77.88.55.242:443)"))
         assertTrue(text.contains("разница -12 мс"))
     }
+
+    @Test fun speedEntriesRoundTripAndExport() {
+        val entry = SpeedTestEntry(timestampMs = 1_700_000_120_000L, downloadMbps = 34.5, uploadMbps = 12.3, bufferbloatMs = 18)
+        val decoded = TrafficHistoryCodec.decodeSpeed(TrafficHistoryCodec.encodeSpeed(listOf(entry)))
+        assertEquals(1, decoded.size)
+        assertEquals(34.5, decoded.first().downloadMbps!!, 0.01)
+        assertEquals(12.3, decoded.first().uploadMbps!!, 0.01)
+        assertEquals(18, decoded.first().bufferbloatMs)
+
+        val text = TrafficHistoryCodec.exportText(emptyList(), emptyList(), TimeZone.getTimeZone("UTC"), listOf(entry))
+        assertTrue(text.contains("Тесты скорости и буферблата (1)"))
+        assertTrue(text.contains("34.5 Мбит/с"))
+        assertTrue(text.contains("буферблат +18 мс"))
+    }
 }

@@ -29,6 +29,14 @@ internal data class TcpComparisonEntry(
     val deltaMs: Long
 )
 
+/** One completed speed & bufferbloat measurement stored locally. */
+internal data class SpeedTestEntry(
+    val timestampMs: Long,
+    val downloadMbps: Double?,
+    val uploadMbps: Double?,
+    val bufferbloatMs: Int?
+)
+
 /** Pure codec and text exporter for local traffic measurement history. */
 internal object TrafficHistoryCodec {
     const val MAX_ENTRIES = 20
@@ -38,6 +46,37 @@ internal object TrafficHistoryCodec {
 
     fun appendTcp(existing: List<TcpComparisonEntry>, entry: TcpComparisonEntry): List<TcpComparisonEntry> =
         (listOf(entry) + existing).take(MAX_ENTRIES)
+
+    fun appendSpeed(existing: List<SpeedTestEntry>, entry: SpeedTestEntry): List<SpeedTestEntry> =
+        (listOf(entry) + existing).take(MAX_ENTRIES)
+
+    fun encodeSpeed(entries: List<SpeedTestEntry>): String =
+        entries.take(MAX_ENTRIES).joinToString("\n") { e ->
+            listOf(
+                e.timestampMs.toString(),
+                e.downloadMbps?.let { String.format(Locale.US, "%.2f", it) } ?: "",
+                e.uploadMbps?.let { String.format(Locale.US, "%.2f", it) } ?: "",
+                e.bufferbloatMs?.toString() ?: ""
+            ).joinToString("\t")
+        }
+
+    fun decodeSpeed(raw: String?): List<SpeedTestEntry> {
+        if (raw.isNullOrBlank()) return emptyList()
+        val result = ArrayList<SpeedTestEntry>(MAX_ENTRIES)
+        for (line in raw.lineSequence()) {
+            val parts = line.split('\t')
+            if (parts.size != 4) continue
+            val ts = parts[0].toLongOrNull() ?: continue
+            if (ts <= 0) continue
+            val down = parts[1].takeIf { it.isNotEmpty() }?.toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0.0 }
+            val up = parts[2].takeIf { it.isNotEmpty() }?.toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0.0 }
+            val bloat = parts[3].takeIf { it.isNotEmpty() }?.toIntOrNull()
+            if (down == null && up == null && bloat == null) continue
+            result.add(SpeedTestEntry(ts, down, up, bloat))
+            if (result.size >= MAX_ENTRIES) break
+        }
+        return result
+    }
 
     fun encodeLoads(entries: List<MobileLoadEntry>): String =
         entries.take(MAX_ENTRIES).joinToString("\n") { e ->
@@ -99,7 +138,8 @@ internal object TrafficHistoryCodec {
     fun exportText(
         loads: List<MobileLoadEntry>,
         comparisons: List<TcpComparisonEntry>,
-        timeZone: TimeZone = TimeZone.getDefault()
+        timeZone: TimeZone = TimeZone.getDefault(),
+        speeds: List<SpeedTestEntry> = emptyList()
     ): String {
         val fmt = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).apply { this.timeZone = timeZone }
         val sb = StringBuilder()
@@ -124,7 +164,18 @@ internal object TrafficHistoryCodec {
                 sb.appendLine("- $ts | $target | до ${e.beforeAvgMs} мс (±${e.beforeJitterMs}) -> после ${e.afterAvgMs} мс (±${e.afterJitterMs}) | разница ${sign}${e.deltaMs} мс")
             }
         }
-        if (loads.isEmpty() && comparisons.isEmpty()) {
+        if (speeds.isNotEmpty()) {
+            sb.appendLine()
+            sb.appendLine("Тесты скорости и буферблата (${speeds.size}):")
+            for (e in speeds) {
+                val ts = fmt.format(Date(e.timestampMs))
+                val down = e.downloadMbps?.let { String.format(Locale.US, "%.1f Мбит/с", it) } ?: "—"
+                val up = e.uploadMbps?.let { String.format(Locale.US, "%.1f Мбит/с", it) } ?: "—"
+                val bloat = e.bufferbloatMs?.let { d -> " | буферблат ${if (d > 0) "+" else ""}${d} мс" } ?: ""
+                sb.appendLine("- $ts | ↓ $down | ↑ $up$bloat")
+            }
+        }
+        if (loads.isEmpty() && comparisons.isEmpty() && speeds.isEmpty()) {
             sb.appendLine()
             sb.appendLine("Записей пока нет.")
         }
@@ -166,7 +217,15 @@ internal class TrafficHistoryStore(context: Context) {
         return updated
     }
 
+    fun speedEntries(): List<SpeedTestEntry> = TrafficHistoryCodec.decodeSpeed(preferences.getString("speed", null))
+
+    fun addSpeedEntry(entry: SpeedTestEntry): List<SpeedTestEntry> {
+        val updated = TrafficHistoryCodec.appendSpeed(speedEntries(), entry)
+        preferences.edit().putString("speed", TrafficHistoryCodec.encodeSpeed(updated)).apply()
+        return updated
+    }
+
     fun clearAll() {
-        preferences.edit().remove("loads").remove("tcp").apply()
+        preferences.edit().remove("loads").remove("tcp").remove("speed").apply()
     }
 }
