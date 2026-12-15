@@ -26,6 +26,7 @@ import android.net.Network
 import com.doxaiz.netoptimizer.core.net.PingResult
 import com.doxaiz.netoptimizer.core.net.PingTarget
 import com.doxaiz.netoptimizer.core.net.PingTester
+import com.doxaiz.netoptimizer.core.traffic.TrafficHistoryStore
 import com.doxaiz.netoptimizer.core.util.QualityText
 import com.doxaiz.netoptimizer.ui.theme.AccentCyan
 import com.doxaiz.netoptimizer.ui.theme.AccentGreen
@@ -230,6 +231,30 @@ fun HomeScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foreground
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 MetricCard("DNS · КАНДИДАТ", dns?.let { "${it.ms} мс" } ?: "—", dns?.let { "${it.name} · не подключён" } ?: "Нет замера", Modifier.weight(1f), MaterialTheme.colorScheme.primary)
                 MetricCard("СЕТЬ", signal.networkType, "${signal.operator} · ${signal.band}", Modifier.weight(1f), MaterialTheme.colorScheme.primary)
+            }
+        }
+        item {
+            val historyStore = remember(context) { TrafficHistoryStore(context) }
+            val lastSpeed = remember(foregroundSinceMs) { historyStore.speedEntries().firstOrNull() }
+            val lastTcp = remember(foregroundSinceMs) { historyStore.tcpEntries().firstOrNull() }
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("БЫСТРЫЙ ТУРБО-ДОСТУП", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (lastSpeed != null) {
+                        val down = lastSpeed.downloadMbps?.let { String.format(java.util.Locale.US, "%.1f Мбит/с", it) } ?: "—"
+                        val up = lastSpeed.uploadMbps?.let { String.format(java.util.Locale.US, "%.1f Мбит/с", it) } ?: "—"
+                        val bloat = lastSpeed.bufferbloatMs?.let { d -> " · буферблат ${if (d > 0) "+" else ""}${d} мс" } ?: ""
+                        Text("Последний тест скорости: ↓ $down · ↑ $up$bloat", style = MaterialTheme.typography.bodySmall)
+                    } else if (lastTcp != null) {
+                        val sign = if (lastTcp.deltaMs > 0) "+" else ""
+                        Text("Последнее TCP-сравнение (${lastTcp.endpoint}): ${lastTcp.beforeAvgMs} → ${lastTcp.afterAvgMs} мс (${sign}${lastTcp.deltaMs} мс)", style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        Text("Профили «Игры» и «Скорость», автоподбор Private DNS, Keep-Alive и тест буферблата без Shizuku.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    OutlinedButton(onClick = onOptimize, modifier = Modifier.fillMaxWidth()) {
+                        Text("Открыть Турбо-профиль (Игры / Скорость)")
+                    }
+                }
             }
         }
     }
