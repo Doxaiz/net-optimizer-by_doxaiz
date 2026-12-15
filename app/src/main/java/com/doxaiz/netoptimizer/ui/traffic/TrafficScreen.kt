@@ -476,6 +476,12 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Укажите домен или IP и TCP-порт. Это не пинг игрового UDP-сервера.", style = MaterialTheme.typography.bodySmall)
+                    OutlinedTextField(value = endpointDraftHost, onValueChange = { endpointDraftHost = it },
+                        label = { Text("Домен или IP") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = endpointDraftPort, onValueChange = { endpointDraftPort = it },
+                        label = { Text("TCP-порт") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true, modifier = Modifier.fillMaxWidth())
+                    if (draftTarget == null) Text("Проверьте адрес и порт от 1 до 65535.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                     Text("Быстрый выбор", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         ComparisonEndpoint.PRESETS.forEach { preset ->
@@ -504,12 +510,6 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
                             }
                         }
                     }
-                    OutlinedTextField(value = endpointDraftHost, onValueChange = { endpointDraftHost = it },
-                        label = { Text("Домен или IP") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = endpointDraftPort, onValueChange = { endpointDraftPort = it },
-                        label = { Text("TCP-порт") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true, modifier = Modifier.fillMaxWidth())
-                    if (draftTarget == null) Text("Проверьте адрес и порт от 1 до 65535.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                     TextButton(onClick = { endpointDraftHost = ComparisonEndpoint.DEFAULT_HOST; endpointDraftPort = ComparisonEndpoint.DEFAULT_PORT }) { Text("По умолчанию") }
                 }
             },
