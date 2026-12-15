@@ -39,6 +39,7 @@ import com.doxaiz.netoptimizer.core.net.CellularNetwork
 import com.doxaiz.netoptimizer.core.net.KeepAliveEngine
 import com.doxaiz.netoptimizer.core.net.KeepAliveStatus
 import com.doxaiz.netoptimizer.core.net.OptimizationProfile
+import com.doxaiz.netoptimizer.core.net.OptimizationProfileStore
 import com.doxaiz.netoptimizer.core.net.PrivateDnsRecommendation
 import com.doxaiz.netoptimizer.core.net.SpeedAdvice
 import com.doxaiz.netoptimizer.core.net.SpeedStatus
@@ -127,7 +128,8 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
     var tcpHistory by remember { mutableStateOf(historyStore.tcpEntries()) }
     var speedHistory by remember { mutableStateOf(historyStore.speedEntries()) }
     var historyExpanded by rememberSaveable { mutableStateOf(false) }
-    var selectedProfile by rememberSaveable { mutableStateOf(OptimizationProfile.GAMING) }
+    val profileStore = remember(context) { OptimizationProfileStore(context) }
+    var selectedProfile by rememberSaveable { mutableStateOf(profileStore.current()) }
     val keepAliveEngine = remember(context) { KeepAliveEngine(context) }
     val keepAliveState by keepAliveEngine.state.collectAsState()
     var dnsScanning by remember { mutableStateOf(false) }
@@ -903,6 +905,7 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
                                 selected = selectedProfile == profile,
                                 onClick = {
                                     selectedProfile = profile
+                                    profileStore.save(profile)
                                     if (keepAliveState != KeepAliveStatus.STOPPED) {
                                         keepAliveEngine.start(scope, profile.keepAliveProfile)
                                     }

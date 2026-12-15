@@ -53,4 +53,11 @@ class OptimizationProfileTest {
         val noNet = SpeedResult(null, null, SpeedStatus.NO_CELLULAR)
         assertTrue(SpeedAdvice.summarize(noNet).contains("мобильный интернет"))
     }
+
+    @Test fun profileCodecRoundTripsAndFallsBackSafely() {
+        assertEquals(OptimizationProfile.SPEED, OptimizationProfileCodec.decode(OptimizationProfileCodec.encode(OptimizationProfile.SPEED)))
+        assertEquals(OptimizationProfile.GAMING, OptimizationProfileCodec.decode(OptimizationProfileCodec.encode(OptimizationProfile.GAMING)))
+        assertEquals(OptimizationProfile.GAMING, OptimizationProfileCodec.decode(null))
+        assertEquals(OptimizationProfile.GAMING, OptimizationProfileCodec.decode("UNKNOWN"))
+    }
 }

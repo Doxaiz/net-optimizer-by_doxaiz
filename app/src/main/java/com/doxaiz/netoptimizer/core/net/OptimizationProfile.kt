@@ -1,5 +1,6 @@
 package com.doxaiz.netoptimizer.core.net
 
+import android.content.Context
 import com.doxaiz.netoptimizer.core.dns.DnsServer
 import com.doxaiz.netoptimizer.core.dns.PrivateDns
 import com.doxaiz.netoptimizer.core.dns.PrivateDnsProvider
@@ -75,5 +76,21 @@ internal object SpeedAdvice {
             }
             "↓ $down · ↑ $up$bloat$tip"
         }
+    }
+}
+
+internal object OptimizationProfileCodec {
+    fun encode(profile: OptimizationProfile): String = profile.name
+    fun decode(raw: String?): OptimizationProfile =
+        OptimizationProfile.entries.firstOrNull { it.name == raw } ?: OptimizationProfile.GAMING
+}
+
+internal class OptimizationProfileStore(context: Context) {
+    private val preferences = context.applicationContext.getSharedPreferences("optimization_profile", Context.MODE_PRIVATE)
+
+    fun current(): OptimizationProfile = OptimizationProfileCodec.decode(preferences.getString("profile", null))
+
+    fun save(profile: OptimizationProfile) {
+        preferences.edit().putString("profile", OptimizationProfileCodec.encode(profile)).apply()
     }
 }
