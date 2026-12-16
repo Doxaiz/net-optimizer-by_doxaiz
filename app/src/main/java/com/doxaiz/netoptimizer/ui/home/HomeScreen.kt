@@ -25,6 +25,7 @@ import android.os.SystemClock
 import android.net.Network
 import com.doxaiz.netoptimizer.core.net.PingResult
 import com.doxaiz.netoptimizer.core.net.PingTarget
+import com.doxaiz.netoptimizer.core.net.OptimizationProfileStore
 import com.doxaiz.netoptimizer.core.net.PingTester
 import com.doxaiz.netoptimizer.core.traffic.TrafficHistoryStore
 import com.doxaiz.netoptimizer.core.util.QualityText
@@ -235,11 +236,12 @@ fun HomeScreen(modifier: Modifier = Modifier, monitor: SignalMonitor, foreground
         }
         item {
             val historyStore = remember(context) { TrafficHistoryStore(context) }
+            val activeProfile = remember(foregroundSinceMs) { OptimizationProfileStore(context).current() }
             val lastSpeed = remember(foregroundSinceMs) { historyStore.speedEntries().firstOrNull() }
             val lastTcp = remember(foregroundSinceMs) { historyStore.tcpEntries().firstOrNull() }
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("БЫСТРЫЙ ТУРБО-ДОСТУП", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("БЫСТРЫЙ ТУРБО-ДОСТУП · ${activeProfile.label.uppercase()}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (lastSpeed != null) {
                         val down = lastSpeed.downloadMbps?.let { String.format(java.util.Locale.US, "%.1f Мбит/с", it) } ?: "—"
                         val up = lastSpeed.uploadMbps?.let { String.format(java.util.Locale.US, "%.1f Мбит/с", it) } ?: "—"
