@@ -94,3 +94,28 @@ internal class OptimizationProfileStore(context: Context) {
         preferences.edit().putString("profile", OptimizationProfileCodec.encode(profile)).apply()
     }
 }
+
+/** Actionable Russian summary for a 10-attempt TCP stability check in the Turbo card. */
+internal object PingStabilitySummary {
+    fun format(result: PingResult): String = when (result.status) {
+        PingStatus.NO_CELLULAR -> "Подключите мобильный интернет для теста пинга."
+        PingStatus.NETWORK_CHANGED -> "Сеть изменилась во время теста пинга. Повторите."
+        PingStatus.NETWORK_CHECK_UNAVAILABLE -> "Не удалось проверить состояние сети."
+        PingStatus.RESOLUTION_FAILED -> "Не удалось разрешить адрес ${result.target.host}."
+        PingStatus.LOW_BATTERY -> "Заряд ниже 20%: тест пинга приостановлен."
+        PingStatus.COMPLETED -> {
+            if (!result.ok || result.successfulAttempts <= 0) {
+                "Нет ответа от ${result.target.host}:${result.target.port} (потери 100%)."
+            } else {
+                val jitterText = if (result.jitterMs >= 0) "${result.jitterMs} мс" else "—"
+                val tip = when {
+                    result.lossPercent >= 20 -> "\nСовет: заметные потери (${result.lossPercent}%) — проверьте уровень сигнала или смените точку."
+                    result.jitterMs >= 25 -> "\nСовет: высокий джиттер (${result.jitterMs} мс) — включите Keep-Alive и уберите фоновые загрузки."
+                    result.avgMs <= 65 && result.lossPercent == 0 -> "\nОтличная стабильность для игр и звонков."
+                    else -> "\nСвязь рабочая. Для снижения скачков используйте «Экономию трафика» и быстрый DNS."
+                }
+                "Пинг (${result.target.host}): ${result.avgMs} мс · джиттер $jitterText · потери ${result.lossPercent}% (${result.successfulAttempts}/${result.attemptsMade})$tip"
+            }
+        }
+    }
+}

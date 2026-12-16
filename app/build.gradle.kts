@@ -15,8 +15,8 @@ android {
         targetSdk = 34
         // Android forbids upgrading from the old public build (versionCode 11) to a lower code.
         // The user-facing release numbering can restart independently of this monotonic value.
-        versionCode = 31
-        versionName = "1.0.18"
+        versionCode = 32
+        versionName = "1.0.19"
     }
 
     signingConfigs {

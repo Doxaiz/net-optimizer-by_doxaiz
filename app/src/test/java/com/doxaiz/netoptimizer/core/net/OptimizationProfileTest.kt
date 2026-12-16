@@ -60,4 +60,16 @@ class OptimizationProfileTest {
         assertEquals(OptimizationProfile.GAMING, OptimizationProfileCodec.decode(null))
         assertEquals(OptimizationProfile.GAMING, OptimizationProfileCodec.decode("UNKNOWN"))
     }
+
+    @Test fun pingStabilitySummaryCoversGoodHighJitterAndLoss() {
+        val target = PingTarget("Cloudflare", "1.1.1.1", 443, "")
+        val good = PingResult(target, avgMs = 42, jitterMs = 4, lossPercent = 0, ok = true, attemptsMade = 10, successfulAttempts = 10, status = PingStatus.COMPLETED)
+        assertTrue(PingStabilitySummary.format(good).contains("Отличная стабильность"))
+
+        val jittery = PingResult(target, avgMs = 60, jitterMs = 32, lossPercent = 0, ok = true, attemptsMade = 10, successfulAttempts = 10, status = PingStatus.COMPLETED)
+        assertTrue(PingStabilitySummary.format(jittery).contains("высокий джиттер"))
+
+        val lossy = PingResult(target, avgMs = 55, jitterMs = 8, lossPercent = 30, ok = true, attemptsMade = 10, successfulAttempts = 7, status = PingStatus.COMPLETED)
+        assertTrue(PingStabilitySummary.format(lossy).contains("заметные потери"))
+    }
 }
