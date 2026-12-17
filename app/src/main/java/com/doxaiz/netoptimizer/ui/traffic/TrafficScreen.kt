@@ -40,6 +40,8 @@ import com.doxaiz.netoptimizer.core.net.KeepAliveEngine
 import com.doxaiz.netoptimizer.core.net.KeepAliveStatus
 import com.doxaiz.netoptimizer.core.net.OptimizationProfile
 import com.doxaiz.netoptimizer.core.net.OptimizationProfileStore
+import com.doxaiz.netoptimizer.core.net.PingStabilitySummary
+import com.doxaiz.netoptimizer.core.net.PingTester
 import com.doxaiz.netoptimizer.core.net.PrivateDnsRecommendation
 import com.doxaiz.netoptimizer.core.net.SpeedAdvice
 import com.doxaiz.netoptimizer.core.net.SpeedStatus
@@ -139,6 +141,9 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
     var speedTesting by remember { mutableStateOf(false) }
     var speedJob by remember { mutableStateOf<Job?>(null) }
     var speedSummary by remember { mutableStateOf<String?>(null) }
+    var pingTesting by remember { mutableStateOf(false) }
+    var pingJob by remember { mutableStateOf<Job?>(null) }
+    var pingSummary by remember { mutableStateOf<String?>(null) }
     var comparisonHost by rememberSaveable { mutableStateOf(if (endpointPreferences.contains("host")) endpointPreferences.getString("host", "") ?: "" else ComparisonEndpoint.DEFAULT_HOST) }
     var comparisonPort by rememberSaveable { mutableStateOf(if (endpointPreferences.contains("port")) endpointPreferences.getString("port", "") ?: "" else ComparisonEndpoint.DEFAULT_PORT) }
     var endpointEditorOpen by remember { mutableStateOf(false) }
@@ -245,6 +250,7 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
                     keepAliveEngine.stop()
                     dnsJob?.cancel(); dnsJob = null; dnsScanning = false
                     speedJob?.cancel(); speedJob = null; speedTesting = false
+                    pingJob?.cancel(); pingJob = null; pingTesting = false
                     optimizer.onStop()
                     pendingStop = null; pendingBatch = false; pendingDataSaver = null; pendingOptimization = false
                     pendingManualApp = null; manualPickerOpen = false; endpointEditorOpen = false
@@ -1033,6 +1039,41 @@ fun TrafficScreen(modifier: Modifier = Modifier, expert: Boolean, optimizationRe
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(if (speedTesting) "Отменить тест скорости" else "Тест скорости и буферблата")
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            if (pingTesting) {
+                                pingJob?.cancel(); pingJob = null; pingTesting = false
+                                pingSummary = "Тест пинга отменён."
+                            } else {
+                                val target = comparisonTarget
+                                if (target == null) {
+                                    pingSummary = "Проверьте адрес TCP-замера."
+                                } else {
+                                    pingTesting = true
+                                    pingSummary = "Выполняем 10 TCP-попыток до ${ComparisonEndpoint.label(target)}..."
+                                    pingJob = scope.launch {
+                                        try {
+                                            val res = PingTester(context).test(target, 10)
+                                            pingSummary = PingStabilitySummary.format(res)
+                                        } catch (e: CancellationException) {
+                                            throw e
+                                        } catch (_: Exception) {
+                                            pingSummary = "Не удалось выполнить тест пинга."
+                                        } finally {
+                                            pingTesting = false
+                                            pingJob = null
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(if (pingTesting) "Отменить тест пинга" else "Тест стабильности пинга (10)")
+                    }
+                    pingSummary?.let {
+                        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
                     }
                     speedSummary?.let {
                         Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
